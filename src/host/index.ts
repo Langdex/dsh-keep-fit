@@ -5,11 +5,11 @@ import { DATA_FILE, createCapabilities, resourcesDirOf, resolveDataDir, windowsP
 import { REVEAL_PS1_NAME, moduleDir } from './reveal'
 
 /**
- * keep-fit · 健身打卡（Host 半）
+ * dsh-keep-fit · 健身打卡（Host 半）
  *
  * 只做三件事：
- *   1. 把打卡数据（计划 / 模板 / 记录）落到 $DSH_HOME/keep-fit/keep-fit.json；
- *   2. 在 Web 载体上挂一个插件独占的同源路由 /keep-fit-api/*，面板直接 fetch；
+ *   1. 把打卡数据（计划 / 模板 / 记录）落到 $DSH_HOME/dsh-keep-fit/dsh-keep-fit.json；
+ *   2. 在 Web 载体上挂一个插件独占的同源路由 /dsh-keep-fit-api/*，面板直接 fetch；
  *   3. 路由自带门禁：只接受本机回环地址 + 应用自己的页面（file://、应用 Origin），
  *      其它 Host / Origin 一律 401。
  *
@@ -20,10 +20,10 @@ import { REVEAL_PS1_NAME, moduleDir } from './reveal'
  * 统计与 Markdown 在 stats.ts / markdown.ts，资源管理器在 reveal.ts。
  */
 
-export const name = 'keep-fit'
+export const name = 'dsh-keep-fit'
 export const inject = ['webServer']
 
-const ROUTE_SEGMENT = '/keep-fit-api'
+const ROUTE_SEGMENT = '/dsh-keep-fit-api'
 
 type Reply =
   | { kind: 'raw'; status: number; headers: Record<string, string>; body: Buffer }
@@ -95,7 +95,7 @@ export function apply(ctx: any): void {
             sendJson(res, reply.status, reply.payload)
           } catch (error: any) {
             const status = typeof error?.status === 'number' ? error.status : 500
-            if (status === 500) ctx.logger?.warn?.(`[keep-fit] route failed: ${error instanceof Error ? error.message : String(error)}`)
+            if (status === 500) ctx.logger?.warn?.(`[dsh-keep-fit] route failed: ${error instanceof Error ? error.message : String(error)}`)
             if (!res.writableEnded) {
               sendJson(res, status, {
                 ok: false,
@@ -106,9 +106,9 @@ export function apply(ctx: any): void {
           }
         },
       }),
-    `keep-fit: ${ROUTE_SEGMENT} api route`,
+    `dsh-keep-fit: ${ROUTE_SEGMENT} api route`,
   )
 
   // HMR 探针：每次这个模块被（重新）加载都会打一行，用来确认 Host 侧到底有没有拿到新代码。
-  ctx.logger?.info?.(`[keep-fit] 数据文件：${dataFile} · 加载于 ${new Date().toISOString()}`)
+  ctx.logger?.info?.(`[dsh-keep-fit] 数据文件：${dataFile} · 加载于 ${new Date().toISOString()}`)
 }

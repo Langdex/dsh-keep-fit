@@ -1,8 +1,8 @@
 {
-  "name": "keep-fit-workspace",
+  "name": "dsh-keep-fit-workspace",
   "private": true,
   "type": "module",
-  "description": "keep-fit 插件的开发工作区：TS 源码在 src/，构建产物输出到 scripts/。",
+  "description": "dsh-keep-fit 插件的开发工作区：TS 源码在 src/，构建产物输出到 scripts/。",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",

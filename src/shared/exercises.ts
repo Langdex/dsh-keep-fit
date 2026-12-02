@@ -20,10 +20,10 @@ export const FEELINGS: string[] = ['轻松', '正常', '吃力', '力竭']
 export const REST_DEFAULT = 120
 
 /** 面板在布局里的唯一键 */
-export const PANEL_ID = 'keep-fit'
+export const PANEL_ID = 'dsh-keep-fit'
 
 /** 文案命名空间 */
-export const NS = 'keep-fit'
+export const NS = 'dsh-keep-fit'
 
 export function isTimed(exerciseId: string): boolean {
   return EXERCISE_MAP.get(exerciseId)?.timed === true

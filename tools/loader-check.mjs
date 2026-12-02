@@ -130,8 +130,8 @@ child.on('close', (code) => {
   } else {
     const result = JSON.parse(line.slice(7))
     check(result.state === 2 || result.state === 'active', 'Cordis 里插件状态 = active(2)', String(result.state))
-    check(result.registered.includes('sidebar.panellist/keep-fit'), '注册 sidebar.panellist/keep-fit', result.registered.join(', '))
-    check(result.registered.includes('main/keep-fit'), '注册 main/keep-fit', '')
+    check(result.registered.includes('sidebar.panellist/dsh-keep-fit'), '注册 sidebar.panellist/dsh-keep-fit', result.registered.join(', '))
+    check(result.registered.includes('main/dsh-keep-fit'), '注册 main/dsh-keep-fit', '')
   }
   console.log(failed === 0 ? 'loader-check: 全部通过' : `loader-check: ${failed} 项失败`)
   process.exitCode = failed === 0 ? 0 : 1

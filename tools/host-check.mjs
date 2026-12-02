@@ -7,14 +7,17 @@
  */
 import { build } from 'esbuild'
 import { promises as fsp } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const root = 'D:/Users/DeepSeek/keep_fit/tools/.tmp'
+// 相对本文件定位，仓库改名/换机器都不用改
+const here = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+const projectRoot = dirname(here)
+const root = join(here, '.tmp')
 const bundle = join(root, 'host-check-bundle.mjs')
-const dataDir = join(root, 'keep-fit')
-const dataFile = join(dataDir, 'keep-fit.json')
-const revealScript = 'D:/Users/DeepSeek/keep_fit/scripts/raise-ps.ps1'
+const dataDir = join(root, 'dsh-keep-fit')
+const dataFile = join(dataDir, 'dsh-keep-fit.json')
+const revealScript = join(projectRoot, 'scripts', 'raise-ps.ps1')
 
 const checks = []
 const check = (name, ok, detail) => checks.push([name, ok, detail])
@@ -23,7 +26,7 @@ async function main() {
   await fsp.rm(root, { recursive: true, force: true })
   await fsp.mkdir(root, { recursive: true })
   await build({
-    entryPoints: ['D:/Users/DeepSeek/keep_fit/src/host/routes.ts'],
+    entryPoints: [join(projectRoot, 'src/host/routes.ts')],
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -32,7 +35,7 @@ async function main() {
     logLevel: 'silent',
   })
   await build({
-    entryPoints: ['D:/Users/DeepSeek/keep_fit/src/host/storage.ts'],
+    entryPoints: [join(projectRoot, 'src/host/storage.ts')],
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -91,7 +94,22 @@ async function main() {
   const deleted = await routes['template.delete']({ id: tpl.template?.id }, {})
   check('模板删除', deleted.ok === true)
   const reveal = await routes['data.reveal']({}, {})
-  check('打开文件返回路径', reveal.ok === true && typeof reveal.path === 'string' && reveal.path.includes('keep-fit'), `launched=${reveal.launched}`)
+  check('打开文件返回路径', reveal.ok === true && typeof reveal.path === 'string' && reveal.path.includes('dsh-keep-fit'), `launched=${reveal.launched}`)
+
+  // 插件 ID 从 keep-fit 改成 dsh-keep-fit：旧目录的数据必须自动搬到新目录，不能丢历史
+  const legacyBase = join(root, 'legacy')
+  const legacyOldDir = join(legacyBase, 'keep-fit')
+  const legacyNewDir = join(legacyBase, 'dsh-keep-fit')
+  await fsp.mkdir(legacyOldDir, { recursive: true })
+  await fsp.writeFile(
+    join(legacyOldDir, 'keep-fit.json'),
+    JSON.stringify({ version: 1, plans: [{ id: 'legacy-1', date: '2026-12-01', items: [] }], logs: [], templates: [] }),
+    'utf8',
+  )
+  const migratedStore = createCapabilities({ dataDir: legacyNewDir })
+  const migratedState = await migratedStore.withData()
+  check('旧目录数据自动迁移', (migratedState.plans || []).some((item) => item.id === 'legacy-1'), migratedStore.dataFile)
+  check('旧文件原地保留', await fsp.readFile(join(legacyOldDir, 'keep-fit.json'), 'utf8').then(() => true, () => false))
 
   for (const [name, ok, detail] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : ' → ' + detail}`)
   const failed = checks.filter((item) => !item[1]).length

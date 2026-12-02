@@ -2,10 +2,10 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title keep-fit build
+title dsh-keep-fit build
 
 echo ==========================================
-echo   keep-fit 构建
+echo   dsh-keep-fit 构建
 echo   源码: src 目录下的 .ts / .tsx
 echo   产物: scripts\client.js + scripts\index.js
 echo   工作目录: %CD%

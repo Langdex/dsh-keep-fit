@@ -1,20 +1,22 @@
-# 健身打卡（keep-fit）
+# 健身打卡（dsh-keep-fit）
 
 DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周/月与训练项目的统计、历史记录管理，并支持导出 Markdown。
 
 - **形态**：一个宿主（Node）插件 + 一个客户端（React）面板
 - **入口**：左侧栏「健身打卡」，点开是主面板，内含 *今日计划 / 计划模板 / 统计 / 历史* 四个标签页
 - **数据**：全部存在本地一个 JSON 文件里，不联网
-  - Windows：`C:\Users\<用户名>\.dsh\keep-fit\keep-fit.json`
-  - 其它系统：`~/.dsh/keep-fit/keep-fit.json`（可用环境变量 `DSH_HOME` 改变根目录）
-- **接口**：插件自己注册 `/keep-fit-api`（仅回环地址可访问）
+  - Windows：`C:\Users\<用户名>\.dsh\dsh-keep-fit\dsh-keep-fit.json`
+  - 其它系统：`~/.dsh/dsh-keep-fit/dsh-keep-fit.json`（可用环境变量 `DSH_HOME` 改变根目录）
+- **接口**：插件自己注册 `/dsh-keep-fit-api`（仅回环地址可访问）
   - `state`、`data.normalize`、`data.reveal`
   - `template.save` / `template.delete`
   - `plan.save` / `plan.delete` / `plan.checkin` / `plan.cancel`
   - `history.clear`、`stats.export`（可导出 Markdown）
 - **版本**：见 `scripts/package.json`
 
-> 数据文件由插件自己维护。手改也可以，但要保持 JSON 合法；插件读取时会做归一化，字段缺失或类型不对不会崩，只会被补默认值，坏文件会被备份成 `keep-fit.json.broken-<时间戳>`。
+> 数据文件由插件自己维护。手改也可以，但要保持 JSON 合法；插件读取时会做归一化，字段缺失或类型不对不会崩，只会被补默认值，坏文件会被备份成 `dsh-keep-fit.json.broken-<时间戳>`。
+>
+> 本插件早期叫 `keep-fit`，数据存在 `~/.dsh/keep-fit/keep-fit.json`。升级后首次启动会自动把那份数据复制到新目录（旧文件原地保留），不需要手动搬。
 
 ---
 
@@ -23,7 +25,7 @@ DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周
 源码用 TypeScript 写，构建产物才是插件真正加载的 JS。
 
 ```
-keep_fit/
+dsh-keep-fit/
 ├─ src/               ← 唯一源码目录，改代码只改这里
 ├─ scripts/           ← 构建产物（插件运行时读这里，不要手改）
 ├─ tools/             ← 自检脚本 + 一个辅助 PS 脚本
@@ -46,9 +48,9 @@ src/
 │   └─ date.ts         日期键、周/月起点、日期序列
 │
 ├─ host/              后端：跑在 DSH 主进程（Node）
-│   ├─ index.ts        插件入口 apply()，注册 /keep-fit-api 路由
+│   ├─ index.ts        插件入口 apply()，注册 /dsh-keep-fit-api 路由
 │   ├─ routes.ts       各接口的具体实现
-│   ├─ storage.ts      keep-fit.json 的定位、原子读写、串行队列
+│   ├─ storage.ts      dsh-keep-fit.json 的定位、原子读写、串行队列
 │   ├─ http.ts         请求来源校验、body 解析、图标读取
 │   ├─ stats.ts        统计计算（按日/周/月/项目聚合）
 │   ├─ markdown.ts     导出 Markdown 的排版
@@ -104,7 +106,7 @@ src/
 
 ### 一键构建（Windows）
 
-双击 `keep_fit\build.bat`。它会依次：
+双击 `dsh-keep-fit\build.bat`。它会依次：
 
 1. 缺依赖就自动 `npm install`
 2. `tsc --noEmit` 类型检查（不产出文件，只报错）
@@ -116,7 +118,7 @@ src/
 ### 命令行构建
 
 ```bat
-cd /d D:\path\to\keep_fit
+cd /d D:\path\to\dsh-keep-fit
 
 npm install            :: 首次
 npm run typecheck      :: 只做类型检查
@@ -154,13 +156,13 @@ npm run build          :: 构建到 scripts\
 在 DSH 里通过插件管理器安装本目录：
 
 ```
-plugin_manager(target: "include:keep-fit", enabled: true)
+plugin_manager(target: "include:dsh-keep-fit", enabled: true)
 ```
 
 或者直接把它加进 profile 依赖（指向本目录的 `scripts`）：
 
 ```json
-"dependencies": { "keep-fit": "link:D:/path/to/keep_fit/scripts" }
+"dependencies": { "dsh-keep-fit": "link:D:/path/to/dsh-keep-fit/scripts" }
 ```
 
 启用后重启客户端，左侧栏出现「健身打卡」。

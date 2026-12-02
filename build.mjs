@@ -57,10 +57,10 @@ if (loader && typeof loader.load === 'function') {
       try {
         react = require('react')
       } catch (error) {
-        console.warn('[keep-fit] react not in module table, falling back to preview copy:', error && error.message)
+        console.warn('[dsh-keep-fit] react not in module table, falling back to preview copy:', error && error.message)
       }
       if (!react || !react.createElement) react = previewReact()
-      if (!react || !react.createElement) throw new Error('[keep-fit] cannot resolve react from the client module table')
+      if (!react || !react.createElement) throw new Error('[dsh-keep-fit] cannot resolve react from the client module table')
       const shared = react.default || react
       installReact(shared)
       return plugin

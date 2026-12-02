@@ -39,7 +39,7 @@ vm.runInContext(source, sandbox, { filename: 'client.js' })
 const checks = []
 const check = (label, ok, detail = '') => { checks.push([label, ok]); console.log((ok ? 'ok  ' : 'FAIL') + ' ' + label + (detail ? ' — ' + detail : '')) }
 
-check('client.js 注册到 __ModuleLoader__', Boolean(definition && definition.id === 'keep-fit'))
+check('client.js 注册到 __ModuleLoader__', Boolean(definition && definition.id === 'dsh-keep-fit'))
 
 const stubReact = {
   Fragment: 'F',
@@ -71,8 +71,8 @@ try {
   applyError = error
 }
 check('apply 不抛错', applyError === null, applyError ? String(applyError) : '')
-check('注册 sidebar.panellist', registered.includes('sidebar.panellist/keep-fit'))
-check('注册 main', registered.includes('main/keep-fit'))
+check('注册 sidebar.panellist', registered.includes('sidebar.panellist/dsh-keep-fit'))
+check('注册 main', registered.includes('main/dsh-keep-fit'))
 
 // 宿主 React 由模块级委托访问：给 require('react') 一个能记录节点的桩，再把模块 materialize 一次
 const stubBox = { ...stubReact, createElement: (type, props) => ({ type, props }) }

@@ -1,5 +1,5 @@
 {
-  "name": "keep-fit",
+  "name": "dsh-keep-fit",
   "version": "1.0.0",
   "description": "健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。",
   "type": "module",
@@ -28,7 +28,7 @@
     "plugin",
     "fitness",
     "workout",
-    "keep-fit"
+    "dsh-keep-fit"
   ],
   "license": "MIT",
   "dsh": {

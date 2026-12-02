@@ -98,14 +98,14 @@ export function apply(ctx: any): void {
   if (typeof window !== 'undefined') (window as any).__keepFitCtx = ctx
   const slots = ctx.slots
   if (!slots || typeof slots.register !== 'function') {
-    console.error('[keep-fit] slots service missing, panel will not mount')
+    console.error('[dsh-keep-fit] slots service missing, panel will not mount')
     return
   }
 
   ctx.effect(() => {
     useStyle()
     return () => undefined
-  }, 'keep-fit: styles')
+  }, 'dsh-keep-fit: styles')
 
   const title = (): string => {
     try {
@@ -124,9 +124,9 @@ export function apply(ctx: any): void {
       // 注意：ctx.slots.inject 的第一个参数是**单个槽位名字符串**（官方签名 inject(key, callback)）。
       // 早期 TS 重构里误写成 inject([list], ...)，宿主会当成一个不存在的槽位一直等待，
       // 于是注册永不发生、侧栏入口静默消失（v7 之后就是这个毛病）。
-      ctx.effect(() => slots.inject(list, register), `keep-fit: ${list}`)
+      ctx.effect(() => slots.inject(list, register), `dsh-keep-fit: ${list}`)
     } catch (error) {
-      console.warn('[keep-fit] slot registration failed:', list, error)
+      console.warn('[dsh-keep-fit] slot registration failed:', list, error)
     }
   }
 
@@ -147,13 +147,13 @@ export function apply(ctx: any): void {
   try {
     if (ctx.locale && typeof ctx.locale.register === 'function') ctx.locale.register(NS, 'zh-CN', { title: title() })
   } catch (error) {
-    console.warn('[keep-fit] locale registration failed:', error)
+    console.warn('[dsh-keep-fit] locale registration failed:', error)
   }
 
   if (typeof window !== 'undefined') {
     ;(window as any).__keepFitLastProbe = { injected: [...inject], panel: PANEL_ID }
   }
-  console.info('[keep-fit] client module active')
+  console.info('[dsh-keep-fit] client module active')
 
   // 重启后入口不见时，用 __keepFitDiagnose() 现场取证：注册是否还在、被谁适配、面板有没有渲染。
   // 实例列表做成累积式：任何一次 apply 都留下痕迹，方便判断是否被重新应用/卸载。

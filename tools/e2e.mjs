@@ -1,7 +1,7 @@
 /**
  * 端到端自检：真的走一遍插件后端（HTTP），再从前端 store 的角度看结果。
  *
- * 前置：DSH 正在运行且 keep-fit 插件已加载。端口每次启动可能变，
+ * 前置：DSH 正在运行且 dsh-keep-fit 插件已加载。端口每次启动可能变，
  * 所以从 DSH 的 127.0.0.1 地址推断，或用第一个参数显式给：
  *
  *   node tools/e2e.mjs 4498
@@ -24,7 +24,7 @@ const checks = []
 const check = (label, ok, detail = '') => { checks.push([label, ok]); console.log((ok ? 'ok  ' : 'FAIL') + ' ' + label + (detail ? ' — ' + detail : '')) }
 
 function request(pathname, body) {
-  const options = { host: '127.0.0.1', port: PORT, path: '/keep-fit-api/' + pathname, method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' } }
+  const options = { host: '127.0.0.1', port: PORT, path: '/dsh-keep-fit-api/' + pathname, method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json' } }
   return new Promise((resolve, reject) => {
     const req = http.request(options, (res) => {
       let raw = ''
@@ -100,7 +100,7 @@ if (!apiOnly) {
     fetch: async (url, init) => {
       const target = new URL(String(url), BASE)
       const method = (init && init.method) || 'GET'
-      const result = await request(target.pathname.replace('/keep-fit-api/', ''), method === 'POST' ? JSON.parse((init && init.body) || '{}') : null)
+      const result = await request(target.pathname.replace('/dsh-keep-fit-api/', ''), method === 'POST' ? JSON.parse((init && init.body) || '{}') : null)
       return { ok: result.status >= 200 && result.status < 300, status: result.status, json: async () => result.json }
     },
     window: { __ModuleLoader__: { load: (value) => { definition = value } } },

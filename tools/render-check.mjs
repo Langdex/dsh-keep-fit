@@ -92,7 +92,7 @@ const plugin = definition.factory((specifier) => {
 check('factory returns plugin', Boolean(plugin && plugin.apply && plugin.inject), Object.keys(plugin || {}).join(','))
 
 const registered = []
-const layout = { selectPanel() {}, panelInfo: { getSnapshot: () => ({ activePanelId: 'keep-fit' }) } }
+const layout = { selectPanel() {}, panelInfo: { getSnapshot: () => ({ activePanelId: 'dsh-keep-fit' }) } }
 const ctx = {
   slots: { inject: (names, fn) => { fn(); return () => undefined }, register: (option, component) => { registered.push({ option, component }); return () => undefined } },
   locale: { register: () => () => undefined, get: () => '' },
@@ -102,8 +102,8 @@ const ctx = {
   on: () => () => undefined,
 }
 plugin.apply(ctx)
-check('sidebar.panellist registered', registered.some((entry) => entry.option.name === 'sidebar.panellist' && entry.option.id === 'keep-fit'))
-check('main panel registered', registered.some((entry) => entry.option.name === 'main' && entry.option.key === 'keep-fit'))
+check('sidebar.panellist registered', registered.some((entry) => entry.option.name === 'sidebar.panellist' && entry.option.id === 'dsh-keep-fit'))
+check('main panel registered', registered.some((entry) => entry.option.name === 'main' && entry.option.key === 'dsh-keep-fit'))
 
 const main = registered.find((entry) => entry.option.name === 'main')
 const renderDepth = { value: 0 }

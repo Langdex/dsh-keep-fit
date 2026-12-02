@@ -72,7 +72,7 @@ export const CSS = `
 .kf-anchor { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 `
 
-const STYLE_MARK = 'data-keep-fit'
+const STYLE_MARK = 'data-dsh-keep-fit'
 
 /** 把样式塞进 <head>，只塞一次（面板反复挂载不会堆出多个 style 标签）。 */
 export function useStyle(): void {

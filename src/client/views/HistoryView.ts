@@ -76,7 +76,7 @@ export function HistoryView(props: HistoryViewProps) {
     try {
       const payload = await fetchJson<{ launched?: boolean; error?: string; path?: string }>('data.reveal', {})
       if (payload.launched !== true) throw new Error(payload.error || '没能启动文件管理器')
-      setMessage({ tone: 'ok', text: `已在文件管理器中打开所在目录并选中 keep-fit.json：${payload.path || ''}` })
+      setMessage({ tone: 'ok', text: `已在文件管理器中打开所在目录并选中 dsh-keep-fit.json：${payload.path || ''}` })
     } catch (error) {
       setMessage({ tone: 'err', text: `打开文件失败：${(error as Error).message || String(error)}` })
     } finally {
@@ -99,7 +99,7 @@ export function HistoryView(props: HistoryViewProps) {
         React.createElement(
           'span',
           { className: 'kf-row' },
-          React.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: '在文件管理器中定位 keep-fit.json' }, '打开文件'),
+          React.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: '在文件管理器中定位 dsh-keep-fit.json' }, '打开文件'),
           confirming
             ? React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void clearHistory() }, '确认清空')
             : React.createElement(Btn, { kind: 'danger', disabled: busy || empty, onClick: () => setConfirming(true) }, '删除历史'),

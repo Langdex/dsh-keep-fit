@@ -1,4 +1,4 @@
-# keep-fit 的挂载补丁：只插入一行业务插件，数据读写都在这行里完成。
+# dsh-keep-fit 的挂载补丁：只插入一行业务插件，数据读写都在这行里完成。
 - insert:
-    - id: keep-fit
-      name: keep-fit
+    - id: dsh-keep-fit
+      name: dsh-keep-fit

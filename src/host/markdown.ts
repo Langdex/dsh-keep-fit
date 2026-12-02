@@ -167,7 +167,7 @@ export function renderMarkdown(result: ExportStats, opts: MarkdownOptions): stri
       lines.push('')
     }
   }
-  lines.push('', '---', '', '由 keep-fit 插件生成。')
+  lines.push('', '---', '', '由 dsh-keep-fit 插件生成。')
   return lines.join('\n')
 }
 

@@ -3,10 +3,10 @@ export function resolveApiPath(baseURI?: string): string {
   const hint = baseURI ?? (typeof document !== 'undefined' ? document.baseURI : '')
   try {
     const base = new URL(String(hint))
-    if (base.protocol !== 'http:' && base.protocol !== 'https:') return '/keep-fit-api'
-    return base.pathname.replace(/\/+$/, '') + '/keep-fit-api'
+    if (base.protocol !== 'http:' && base.protocol !== 'https:') return '/dsh-keep-fit-api'
+    return base.pathname.replace(/\/+$/, '') + '/dsh-keep-fit-api'
   } catch {
-    return '/keep-fit-api'
+    return '/dsh-keep-fit-api'
   }
 }
 

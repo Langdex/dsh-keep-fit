@@ -343,25 +343,41 @@ function renderMarkdown(result, opts) {
       lines.push("");
     }
   }
-  lines.push("", "---", "", "\u7531 keep-fit \u63D2\u4EF6\u751F\u6210\u3002");
+  lines.push("", "---", "", "\u7531 dsh-keep-fit \u63D2\u4EF6\u751F\u6210\u3002");
   return lines.join("\n");
 }
 
 // src/host/reveal.ts
 import { execFile, spawn } from "node:child_process";
-import { basename, dirname, join as join2 } from "node:path";
+import { basename, dirname as dirname2, join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/host/storage.ts
 import { promises as fsp2 } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
-var DATA_FILE = "keep-fit.json";
-var DATA_DIR_NAME = "keep-fit";
+var DATA_FILE = "dsh-keep-fit.json";
+var DATA_DIR_NAME = "dsh-keep-fit";
+var LEGACY_DATA_FILE = "keep-fit.json";
+var LEGACY_DATA_DIR_NAME = "keep-fit";
 function resolveDataDir(env = process.env) {
   const base = (env.DSH_HOME || "").trim();
   if (base) return join(base, DATA_DIR_NAME);
   return join(homedir(), ".dsh", DATA_DIR_NAME);
+}
+async function migrateLegacyData(dataDir, dataFile) {
+  try {
+    if (existsSync(dataFile)) return "";
+    const legacyDir = join(dirname(dataDir), LEGACY_DATA_DIR_NAME);
+    const legacyFile = join(legacyDir, LEGACY_DATA_FILE);
+    if (!existsSync(legacyFile)) return "";
+    await fsp2.mkdir(dataDir, { recursive: true });
+    await fsp2.copyFile(legacyFile, dataFile);
+    return legacyFile;
+  } catch {
+    return "";
+  }
 }
 function windowsPath(value) {
   return String(value).split("/").join("\\");
@@ -397,8 +413,19 @@ function createCapabilities(options = {}) {
   const dataDir = options.dataDir || resolveDataDir();
   const dataFile = options.dataFile || windowsPath(join(dataDir, DATA_FILE));
   let tail = Promise.resolve();
+  let migrationTried = false;
   const withData = (mutate) => {
     const run = async () => {
+      if (!migrationTried) {
+        migrationTried = true;
+        const movedFrom = await migrateLegacyData(dataDir, dataFile);
+        if (movedFrom) {
+          try {
+            console.info(`[dsh-keep-fit] \u5DF2\u628A\u65E7\u6570\u636E\u8FC1\u79FB\u5230\u65B0\u76EE\u5F55\uFF1A${movedFrom} \u2192 ${dataFile}`);
+          } catch {
+          }
+        }
+      }
       const { data, recoveredFrom } = await readJsonFile(dataFile);
       if (recoveredFrom) data.recoveredFrom = recoveredFrom;
       const result = mutate ? await mutate(data) : data;
@@ -427,7 +454,7 @@ function resourcesDirOf(here) {
 // src/host/reveal.ts
 var REVEAL_PS1_NAME = "raise-ps.ps1";
 function moduleDir(moduleUrl) {
-  return dirname(fileURLToPath(moduleUrl));
+  return dirname2(fileURLToPath(moduleUrl));
 }
 function runPowerShellScript(script, args) {
   return new Promise((resolve) => {
@@ -605,7 +632,7 @@ function createRoutes(deps) {
      * 统计导出：
      * - format=json（默认）回结构化数据，前端拿去直接下载；
      * - ?format=md 由路由层按 Markdown 文本返回；
-     * - ?write=1 时额外把 Markdown 写到 $DSH_HOME/keep-fit/reports/ 并返回绝对路径。
+     * - ?write=1 时额外把 Markdown 写到 $DSH_HOME/dsh-keep-fit/reports/ 并返回绝对路径。
      */
     async "stats.export"(body, query) {
       const q = query || {};
@@ -634,9 +661,9 @@ function createRoutes(deps) {
 }
 
 // src/host/index.ts
-var name = "keep-fit";
+var name = "dsh-keep-fit";
 var inject = ["webServer"];
-var ROUTE_SEGMENT = "/keep-fit-api";
+var ROUTE_SEGMENT = "/dsh-keep-fit-api";
 function apply(ctx) {
   const dataDir = resolveDataDir();
   const dataFile = windowsPath(path.join(dataDir, DATA_FILE));
@@ -696,7 +723,7 @@ function apply(ctx) {
           sendJson(res, reply.status, reply.payload);
         } catch (error) {
           const status = typeof error?.status === "number" ? error.status : 500;
-          if (status === 500) ctx.logger?.warn?.(`[keep-fit] route failed: ${error instanceof Error ? error.message : String(error)}`);
+          if (status === 500) ctx.logger?.warn?.(`[dsh-keep-fit] route failed: ${error instanceof Error ? error.message : String(error)}`);
           if (!res.writableEnded) {
             sendJson(res, status, {
               ok: false,
@@ -707,9 +734,9 @@ function apply(ctx) {
         }
       }
     }),
-    `keep-fit: ${ROUTE_SEGMENT} api route`
+    `dsh-keep-fit: ${ROUTE_SEGMENT} api route`
   );
-  ctx.logger?.info?.(`[keep-fit] \u6570\u636E\u6587\u4EF6\uFF1A${dataFile} \xB7 \u52A0\u8F7D\u4E8E ${(/* @__PURE__ */ new Date()).toISOString()}`);
+  ctx.logger?.info?.(`[dsh-keep-fit] \u6570\u636E\u6587\u4EF6\uFF1A${dataFile} \xB7 \u52A0\u8F7D\u4E8E ${(/* @__PURE__ */ new Date()).toISOString()}`);
 }
 export {
   apply,

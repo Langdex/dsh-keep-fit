@@ -1,6 +1,6 @@
 import { promises as fsp } from 'node:fs'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import type { KeepFitData } from '../shared/types'
 import { emptyData } from '../shared/normalize'
@@ -9,19 +9,49 @@ import { emptyData } from '../shared/normalize'
  * 数据仓库 Access Layer：插件里唯一碰磁盘的地方。
  *
  * 职责：
- * - 找到数据文件（$DSH_HOME/keep-fit/keep-fit.json，退到 ~/.dsh/keep-fit/keep-fit.json）
+ * - 找到数据文件（$DSH_HOME/dsh-keep-fit/dsh-keep-fit.json，退到 ~/.dsh/dsh-keep-fit/dsh-keep-fit.json）
  * - 读：文件不存在 → 空数据；JSON 坏了 → 备份成 .broken-时间戳 + 空数据
  * - 写：串行化 + 临时文件 rename（原子写），绝不因为并发把数据写坏
  * - 读-改-写：withData(mutate)，mutate 返回的对象就是要落盘的对象
  */
 
-export const DATA_FILE = 'keep-fit.json'
-export const DATA_DIR_NAME = 'keep-fit'
+export const DATA_FILE = 'dsh-keep-fit.json'
+export const DATA_DIR_NAME = 'dsh-keep-fit'
+
+/**
+ * 插件 ID 从 keep-fit 改成 dsh-keep-fit 之前的数据位置。
+ * 只在迁移时读取，新名字生效后这里不会再被写入。
+ */
+export const LEGACY_DATA_FILE = 'keep-fit.json'
+export const LEGACY_DATA_DIR_NAME = 'keep-fit'
 
 export function resolveDataDir(env: Record<string, string | undefined> = process.env): string {
   const base = (env.DSH_HOME || '').trim()
   if (base) return join(base, DATA_DIR_NAME)
   return join(homedir(), '.dsh', DATA_DIR_NAME)
+}
+
+/**
+ * 一次性搬迁旧数据目录：插件改名后数据目录跟着从 `keep-fit` 变成 `dsh-keep-fit`，
+ * 老用户不该因为改名丢历史。规则：
+ * - 新文件已存在 → 什么都不做（不覆盖正在用的数据）
+ * - 旧文件存在 → 复制到新位置，旧文件原地保留（当备份，不删用户的东西）
+ * - 都不存在 → 空数据起步
+ * 返回被搬迁的旧文件路径，没搬返回空串。
+ */
+export async function migrateLegacyData(dataDir: string, dataFile: string): Promise<string> {
+  try {
+    if (existsSync(dataFile)) return ''
+    const legacyDir = join(dirname(dataDir), LEGACY_DATA_DIR_NAME)
+    const legacyFile = join(legacyDir, LEGACY_DATA_FILE)
+    if (!existsSync(legacyFile)) return ''
+    await fsp.mkdir(dataDir, { recursive: true })
+    await fsp.copyFile(legacyFile, dataFile)
+    return legacyFile
+  } catch {
+    // 迁移失败不该挡住启动：读不到就按空数据走，用户还能重新打卡。
+    return ''
+  }
 }
 
 export function windowsPath(value: string): string {
@@ -85,9 +115,22 @@ export function createCapabilities(options: CapabilityOptions = {}): Capabilitie
   const dataFile = options.dataFile || windowsPath(join(dataDir, DATA_FILE))
   // 串行队列：所有写操作排队，避免两个请求同时读到旧数据后互相覆盖。
   let tail: Promise<unknown> = Promise.resolve()
+  // 旧目录迁移只尝试一次（进程内），失败也不重复尝试。
+  let migrationTried = false
 
   const withData = <T>(mutate?: (data: KeepFitData) => Promise<T> | T): Promise<T> => {
     const run = async (): Promise<T> => {
+      if (!migrationTried) {
+        migrationTried = true
+        const movedFrom = await migrateLegacyData(dataDir, dataFile)
+        if (movedFrom) {
+          try {
+            console.info(`[dsh-keep-fit] 已把旧数据迁移到新目录：${movedFrom} → ${dataFile}`)
+          } catch {
+            /* 日志失败不影响业务 */
+          }
+        }
+      }
       const { data, recoveredFrom } = await readJsonFile(dataFile)
       if (recoveredFrom) data.recoveredFrom = recoveredFrom
       const result = mutate ? await mutate(data) : (data as unknown as T)

@@ -25,7 +25,7 @@ export function createReactProxy(getImpl: () => any): any {
   const impl = (name: string) => {
     const current = getImpl()
     const fn = current && current[name]
-    if (typeof fn !== 'function') throw new Error('[keep-fit] react api missing: ' + name)
+    if (typeof fn !== 'function') throw new Error('[dsh-keep-fit] react api missing: ' + name)
     return fn
   }
   const proxy: any = {

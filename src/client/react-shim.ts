@@ -10,7 +10,7 @@ import { getReact } from './react-host'
 /** 取宿主 React；没绑定时给一条能定位的报错。 */
 export function host(): any {
   const react = getReact()
-  if (!react) throw new Error('[keep-fit] 宿主 React 还未绑定（factory 未执行或模块表未提供 react）')
+  if (!react) throw new Error('[dsh-keep-fit] 宿主 React 还未绑定（factory 未执行或模块表未提供 react）')
   return react
 }
 

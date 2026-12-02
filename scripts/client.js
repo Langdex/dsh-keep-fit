@@ -21,8 +21,8 @@
   var EXERCISE_IDS = EXERCISES.map((item) => item.id);
   var FEELINGS = ["\u8F7B\u677E", "\u6B63\u5E38", "\u5403\u529B", "\u529B\u7AED"];
   var REST_DEFAULT = 120;
-  var PANEL_ID = "keep-fit";
-  var NS = "keep-fit";
+  var PANEL_ID = "dsh-keep-fit";
+  var NS = "dsh-keep-fit";
   function isTimed(exerciseId) {
     return EXERCISE_MAP.get(exerciseId)?.timed === true;
   }
@@ -154,10 +154,10 @@
     const hint = baseURI ?? (typeof document !== "undefined" ? document.baseURI : "");
     try {
       const base = new URL(String(hint));
-      if (base.protocol !== "http:" && base.protocol !== "https:") return "/keep-fit-api";
-      return base.pathname.replace(/\/+$/, "") + "/keep-fit-api";
+      if (base.protocol !== "http:" && base.protocol !== "https:") return "/dsh-keep-fit-api";
+      return base.pathname.replace(/\/+$/, "") + "/dsh-keep-fit-api";
     } catch {
-      return "/keep-fit-api";
+      return "/dsh-keep-fit-api";
     }
   }
   var API_PATH = resolveApiPath();
@@ -202,7 +202,7 @@
         try {
           listener();
         } catch (error) {
-          console.error("[keep-fit] store listener failed:", error);
+          console.error("[dsh-keep-fit] store listener failed:", error);
         }
       }
     };
@@ -331,7 +331,7 @@
 }
 .kf-anchor { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 `;
-  var STYLE_MARK = "data-keep-fit";
+  var STYLE_MARK = "data-dsh-keep-fit";
   function useStyle() {
     if (typeof document === "undefined" || !document.head) return;
     if (typeof document.querySelector === "function" && document.querySelector(`style[${STYLE_MARK}]`)) return;
@@ -344,7 +344,7 @@
   // src/client/react-shim.ts
   function host() {
     const react = getReact();
-    if (!react) throw new Error("[keep-fit] \u5BBF\u4E3B React \u8FD8\u672A\u7ED1\u5B9A\uFF08factory \u672A\u6267\u884C\u6216\u6A21\u5757\u8868\u672A\u63D0\u4F9B react\uFF09");
+    if (!react) throw new Error("[dsh-keep-fit] \u5BBF\u4E3B React \u8FD8\u672A\u7ED1\u5B9A\uFF08factory \u672A\u6267\u884C\u6216\u6A21\u5757\u8868\u672A\u63D0\u4F9B react\uFF09");
     return react;
   }
   var Fragment = "Fragment";
@@ -1116,7 +1116,7 @@
       try {
         const payload = await fetchJson3("data.reveal", {});
         if (payload.launched !== true) throw new Error(payload.error || "\u6CA1\u80FD\u542F\u52A8\u6587\u4EF6\u7BA1\u7406\u5668");
-        setMessage({ tone: "ok", text: `\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D keep-fit.json\uFF1A${payload.path || ""}` });
+        setMessage({ tone: "ok", text: `\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D dsh-keep-fit.json\uFF1A${payload.path || ""}` });
       } catch (error) {
         setMessage({ tone: "err", text: `\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A${error.message || String(error)}` });
       } finally {
@@ -1137,7 +1137,7 @@
           react_shim_default.createElement(
             "span",
             { className: "kf-row" },
-            react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: "\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D keep-fit.json" }, "\u6253\u5F00\u6587\u4EF6"),
+            react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: "\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D dsh-keep-fit.json" }, "\u6253\u5F00\u6587\u4EF6"),
             confirming ? react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void clearHistory() }, "\u786E\u8BA4\u6E05\u7A7A") : react_shim_default.createElement(Btn, { kind: "danger", disabled: busy || empty, onClick: () => setConfirming(true) }, "\u5220\u9664\u5386\u53F2"),
             confirming ? react_shim_default.createElement(Btn, { onClick: () => setConfirming(false) }, "\u53D6\u6D88") : null
           )
@@ -1288,13 +1288,13 @@
     if (typeof window !== "undefined") window.__keepFitCtx = ctx;
     const slots = ctx.slots;
     if (!slots || typeof slots.register !== "function") {
-      console.error("[keep-fit] slots service missing, panel will not mount");
+      console.error("[dsh-keep-fit] slots service missing, panel will not mount");
       return;
     }
     ctx.effect(() => {
       useStyle();
       return () => void 0;
-    }, "keep-fit: styles");
+    }, "dsh-keep-fit: styles");
     const title = () => {
       try {
         if (ctx.locale && typeof ctx.locale.get === "function") {
@@ -1307,9 +1307,9 @@
     };
     const tryRegister = (list, register) => {
       try {
-        ctx.effect(() => slots.inject(list, register), `keep-fit: ${list}`);
+        ctx.effect(() => slots.inject(list, register), `dsh-keep-fit: ${list}`);
       } catch (error) {
-        console.warn("[keep-fit] slot registration failed:", list, error);
+        console.warn("[dsh-keep-fit] slot registration failed:", list, error);
       }
     };
     tryRegister(
@@ -1325,13 +1325,13 @@
     try {
       if (ctx.locale && typeof ctx.locale.register === "function") ctx.locale.register(NS, "zh-CN", { title: title() });
     } catch (error) {
-      console.warn("[keep-fit] locale registration failed:", error);
+      console.warn("[dsh-keep-fit] locale registration failed:", error);
     }
     if (typeof window !== "undefined") {
       ;
       window.__keepFitLastProbe = { injected: [...inject], panel: PANEL_ID };
     }
-    console.info("[keep-fit] client module active");
+    console.info("[dsh-keep-fit] client module active");
     if (typeof window !== "undefined") {
       const w = window;
       const previous = Array.isArray(w.__keepFitInstances) ? w.__keepFitInstances : [];
@@ -1403,10 +1403,10 @@
         try {
           react = require2("react");
         } catch (error) {
-          console.warn("[keep-fit] react not in module table, falling back to preview copy:", error && error.message);
+          console.warn("[dsh-keep-fit] react not in module table, falling back to preview copy:", error && error.message);
         }
         if (!react || !react.createElement) react = previewReact();
-        if (!react || !react.createElement) throw new Error("[keep-fit] cannot resolve react from the client module table");
+        if (!react || !react.createElement) throw new Error("[dsh-keep-fit] cannot resolve react from the client module table");
         const shared = react.default || react;
         installReact(shared);
         return plugin;

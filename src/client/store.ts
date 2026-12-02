@@ -44,7 +44,7 @@ export function createStore(): KeepFitStore {
       try {
         listener()
       } catch (error) {
-        console.error('[keep-fit] store listener failed:', error)
+        console.error('[dsh-keep-fit] store listener failed:', error)
       }
     }
   }

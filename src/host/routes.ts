@@ -18,7 +18,7 @@ import type { Capabilities } from './storage'
 import { windowsPath } from './storage'
 
 /**
- * 业务路由表：每个键就是 /keep-fit-api/<键>。
+ * 业务路由表：每个键就是 /dsh-keep-fit-api/<键>。
  *
  * 这里只放“业务规则”，不碰 HTTP，也不碰文件路径细节：
  * - 计划 / 模板 / 记录的增删改查；
@@ -186,7 +186,7 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
      * 统计导出：
      * - format=json（默认）回结构化数据，前端拿去直接下载；
      * - ?format=md 由路由层按 Markdown 文本返回；
-     * - ?write=1 时额外把 Markdown 写到 $DSH_HOME/keep-fit/reports/ 并返回绝对路径。
+     * - ?write=1 时额外把 Markdown 写到 $DSH_HOME/dsh-keep-fit/reports/ 并返回绝对路径。
      */
     async 'stats.export'(body, query) {
       const q = query || {}
