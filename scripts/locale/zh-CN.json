@@ -1,0 +1,15 @@
+{
+  "title": "健身打卡",
+  "subtitle": "制定训练计划 · 模板复用 · 日/周/月与训练项目统计 · 导出 Markdown",
+  "tabs": {
+    "today": "今日计划",
+    "templates": "计划模板",
+    "stats": "统计",
+    "history": "历史"
+  },
+  "meta": {
+    "title": "健身打卡",
+    "description": "每日训练计划（俯卧撑、深蹲、平板支撑、哑铃、仰卧起坐），计划可存为模板复用，打卡后按日/周/月或按训练项目统计并导出 Markdown。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,718 @@
+// src/host/index.ts
+import * as path from "node:path";
+
+// src/host/http.ts
+import { promises as fsp } from "node:fs";
+var MAX_BODY_BYTES = 4 * 1024 * 1024;
+var HttpError = class extends Error {
+  status;
+  constructor(status, message) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+};
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new HttpError(413, "request body too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", (error) => reject(error));
+  });
+}
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.statusCode = status;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("cache-control", "no-store");
+  res.end(body);
+}
+function originHost(value) {
+  const text2 = String(value || "").trim();
+  if (!text2) return "";
+  if (text2.startsWith("[")) {
+    const end = text2.indexOf("]");
+    return end >= 0 ? text2.slice(0, end + 1) : text2;
+  }
+  const colon = text2.lastIndexOf(":");
+  return colon > 0 && text2.indexOf(":") === colon ? text2.slice(0, colon) : text2;
+}
+function isLoopback(host) {
+  const found = originHost(host).toLowerCase();
+  return found === "127.0.0.1" || found === "localhost" || found === "[::1]" || found === "::1";
+}
+function isTrustedLocalRequest(req) {
+  const headers = req.headers || {};
+  const host = String(headers.host || "");
+  if (!isLoopback(host)) return { ok: false, reason: `host ${host || "(empty)"} is not loopback` };
+  const site = String(headers["sec-fetch-site"] || "").toLowerCase();
+  if (site === "cross-site") return { ok: false, reason: "sec-fetch-site: cross-site" };
+  const origin = String(headers.origin || "");
+  if (origin && origin !== "null") {
+    let originHostname = "";
+    try {
+      originHostname = new URL(origin).host;
+    } catch {
+      return { ok: false, reason: `bad origin ${origin}` };
+    }
+    if (originHostname !== host) return { ok: false, reason: `origin ${originHostname} != host ${host}` };
+  }
+  return { ok: true, reason: "" };
+}
+function createIconReader(resourcesDir) {
+  let cache = null;
+  return {
+    async read() {
+      if (cache) return cache;
+      try {
+        cache = await fsp.readFile(`${resourcesDir}/icon.svg`);
+        return cache;
+      } catch {
+        return null;
+      }
+    }
+  };
+}
+function parseJsonBody(text2) {
+  const raw = String(text2 || "").trim();
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    throw new HttpError(400, "request body is not valid JSON");
+  }
+}
+
+// src/host/routes.ts
+import { promises as fsp3 } from "node:fs";
+import { join as join3 } from "node:path";
+
+// src/shared/exercises.ts
+var EXERCISES = [
+  { id: "pushup", name: "\u4FEF\u5367\u6491", label: "\u4FEF\u5367\u6491", unit: "reps", timed: false },
+  { id: "squat", name: "\u6DF1\u8E72", label: "\u6DF1\u8E72", unit: "reps", timed: false },
+  { id: "plank", name: "\u5E73\u677F\u652F\u6491", label: "\u5E73\u677F\u652F\u6491", unit: "seconds", timed: true },
+  { id: "dumbbell", name: "\u54D1\u94C3", label: "\u54D1\u94C3", unit: "reps", timed: false },
+  { id: "situp", name: "\u4EF0\u5367\u8D77\u5750", label: "\u4EF0\u5367\u8D77\u5750", unit: "reps", timed: false }
+];
+var EXERCISE_MAP = new Map(EXERCISES.map((item) => [item.id, item]));
+var EXERCISE_IDS = EXERCISES.map((item) => item.id);
+var REST_DEFAULT = 120;
+
+// src/shared/date.ts
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+function dateKey(ms = Date.now()) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function safeDateKey(value) {
+  const s = String(value ?? "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+function shiftKey(key, delta) {
+  const date = /* @__PURE__ */ new Date(`${key}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+function weekStart(key) {
+  const date = /* @__PURE__ */ new Date(`${key}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return date.toISOString().slice(0, 10);
+}
+
+// src/shared/normalize.ts
+var DATA_VERSION = 1;
+function num(value, min, max, fallback = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+function text(value, max = 200) {
+  if (value === null || value === void 0) return "";
+  return String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, max);
+}
+function newId(prefix) {
+  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+function emptyData(recoveredFrom = "") {
+  const data = { version: DATA_VERSION, templates: [], plans: [], logs: [] };
+  if (recoveredFrom) data.recoveredFrom = recoveredFrom;
+  return data;
+}
+function normalizeItem(raw) {
+  const exerciseId = EXERCISE_IDS.includes(raw?.exerciseId) ? String(raw.exerciseId) : "pushup";
+  const timed = EXERCISES.find((item) => item.id === exerciseId)?.timed === true;
+  return {
+    // 保留前端 id（编辑计划时要靠它定位这一行），旧的 rest 字段也认。
+    id: text(raw?.id, 80) || newId("it"),
+    exerciseId,
+    reps: timed ? 0 : num(raw?.reps, 0, 1e4),
+    duration: timed ? num(raw?.duration, 0, 36e3) : 0,
+    sets: num(raw?.sets, 1, 100, 1),
+    restSeconds: num(raw?.restSeconds ?? raw?.rest, 0, 3600, REST_DEFAULT),
+    feeling: text(raw?.feeling, 120)
+  };
+}
+function normalizeItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 50).map(normalizeItem);
+}
+function normalizeTemplate(raw, options = {}) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return {
+    id: typeof raw?.id === "string" && raw.id ? raw.id : newId("tpl"),
+    name: text(raw?.name, 60) || "\u672A\u547D\u540D\u6A21\u677F",
+    items: normalizeItems(raw?.items),
+    note: text(raw?.note, 300),
+    createdAt: typeof raw?.createdAt === "string" ? raw.createdAt : now,
+    updatedAt: now
+  };
+}
+function normalizePlan(raw, options = {}) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const done = raw?.done === true || options.client === true && raw?.checkedIn === true;
+  return {
+    id: typeof raw?.id === "string" && raw.id ? raw.id : newId("plan"),
+    date: safeDateKey(raw?.date),
+    name: text(raw?.name, 60) || "\u4ECA\u65E5\u8BAD\u7EC3",
+    items: normalizeItems(raw?.items),
+    note: text(raw?.note, 300),
+    templateId: typeof raw?.templateId === "string" ? raw.templateId : "",
+    done,
+    doneAt: done ? typeof raw?.doneAt === "string" ? raw.doneAt : now : "",
+    createdAt: typeof raw?.createdAt === "string" ? raw.createdAt : now,
+    updatedAt: now
+  };
+}
+function normalizeLog(raw) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return {
+    id: typeof raw?.id === "string" && raw.id ? raw.id : newId("log"),
+    date: safeDateKey(raw?.date),
+    planId: text(raw?.planId, 80),
+    planName: text(raw?.planName, 60) || "\u8BAD\u7EC3",
+    items: normalizeItems(raw?.items),
+    note: text(raw?.note, 300),
+    checkinAt: typeof raw?.checkinAt === "string" ? raw.checkinAt : now
+  };
+}
+function normalizeData(raw, options = {}) {
+  const data = emptyData();
+  if (!raw || typeof raw !== "object") return data;
+  if (Array.isArray(raw.templates)) data.templates = raw.templates.slice(0, 200).map((item) => normalizeTemplate(item, options));
+  if (Array.isArray(raw.plans)) data.plans = raw.plans.slice(-3e3).map((item) => normalizePlan(item, options));
+  if (Array.isArray(raw.logs)) data.logs = raw.logs.slice(-2e4).map(normalizeLog);
+  if (Array.isArray(raw.exercises)) data.exercises = normalizeExercises(raw.exercises);
+  if (typeof raw.recoveredFrom === "string" && raw.recoveredFrom !== "") data.recoveredFrom = raw.recoveredFrom;
+  return data;
+}
+function normalizeExercises(list) {
+  return list.filter((item) => item && typeof item.id === "string").map((item) => ({
+    id: item.id,
+    name: typeof item.label === "string" ? item.label : String(item.name ?? item.id),
+    label: typeof item.label === "string" ? item.label : String(item.name ?? item.id),
+    unit: item.unit === "seconds" || item.timed === true ? "seconds" : "reps",
+    timed: item.timed === true || item.unit === "seconds"
+  }));
+}
+
+// src/host/markdown.ts
+function perSet(item, exercises, num2) {
+  const ex = exercises.find((entry) => entry.id === item.exerciseId);
+  return ex && ex.timed ? num2(item.duration, 0, 36e3) / 10 : num2(item.reps, 0, 1e4);
+}
+function mdCell(value) {
+  return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+function itemLabel(item, opts) {
+  const ex = opts.exercises.find((entry) => entry.id === item.exerciseId);
+  const sets = opts.num(item.sets, 1, 100);
+  if (ex && ex.timed) return `${ex.name} ${opts.num(item.duration, 0, 36e3)} \u79D2 \xD7 ${sets} \u7EC4`;
+  return `${ex ? ex.name : item.exerciseId} ${opts.num(item.reps, 0, 1e4)} \u4E2A \xD7 ${sets} \u7EC4`;
+}
+function buildExportStats(data, scope, anchor, opts) {
+  const plans = data.plans || [];
+  const logs = data.logs || [];
+  const plansById = new Map(plans.map((plan) => [plan.id, plan]));
+  const from = scope === "week" ? opts.weekStart(anchor) : scope === "month" ? `${anchor.slice(0, 7)}-01` : anchor;
+  const to = scope === "week" ? opts.shiftKey(from, 6) : scope === "month" ? opts.shiftKey(`${opts.shiftKey(from, 32).slice(0, 7)}-01`, -1) : anchor;
+  const reached = logs.filter((log) => log.date >= from && log.date <= to);
+  const byDate = /* @__PURE__ */ new Map();
+  const byExercise = /* @__PURE__ */ new Map();
+  let totalReps = 0;
+  let totalSets = 0;
+  for (const log of reached) {
+    const plan = plansById.get(log.planId);
+    const items = Array.isArray(log.items) && log.items.length ? log.items : plan ? plan.items || [] : [];
+    const bucket = byDate.get(log.date) ?? { date: log.date, reps: 0, sets: 0 };
+    for (const item of items) {
+      const reps = perSet(item, opts.exercises, opts.num);
+      const sets = opts.num(item.sets, 0, 100);
+      bucket.reps += reps;
+      bucket.sets += sets;
+      totalReps += reps;
+      totalSets += sets;
+      const row = byExercise.get(item.exerciseId) ?? { exerciseId: item.exerciseId, times: 0, sets: 0, equivalent: 0 };
+      row.times += 1;
+      row.sets += sets;
+      row.equivalent += reps;
+      byExercise.set(item.exerciseId, row);
+    }
+    byDate.set(log.date, bucket);
+  }
+  const series = [];
+  for (let cursor = from; cursor <= to; cursor = opts.shiftKey(cursor, 1)) {
+    const bucket = byDate.get(cursor);
+    series.push({ date: cursor, equivalent: Math.round(bucket ? bucket.reps : 0), sets: bucket ? bucket.sets : 0 });
+  }
+  return {
+    scope,
+    anchor,
+    from,
+    to,
+    dayCount: reached.length,
+    equivalent: Math.round(totalReps),
+    sets: totalSets,
+    series: scope === "day" ? series.slice(-7) : series,
+    exerciseRows: [...byExercise.values()].sort((a, b) => b.equivalent - a.equivalent),
+    logs: reached.map((log) => {
+      const plan = plansById.get(log.planId);
+      return { ...log, planName: plan ? plan.name : log.planName };
+    })
+  };
+}
+function renderMarkdown(result, opts) {
+  const label = result.scope === "day" ? "\u6309\u65E5" : result.scope === "week" ? "\u6309\u5468" : "\u6309\u6708";
+  const byExercise = result.byExercise === true;
+  const lines = [];
+  lines.push(`# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08${byExercise ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : label}\uFF09`, "");
+  lines.push(`> \u751F\u6210\u65F6\u95F4\uFF1A${(/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 16)}`, "");
+  lines.push(`- \u533A\u95F4\uFF1A${result.from} ~ ${result.to}`);
+  lines.push(`- \u6253\u5361\u5929\u6570\uFF1A${result.dayCount}`);
+  lines.push(`- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A${result.equivalent}`);
+  lines.push(`- \u603B\u7EC4\u6570\uFF1A${result.sets}`, "");
+  const exerciseTable = () => {
+    if (!result.exerciseRows.length) {
+      lines.push("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_");
+      return;
+    }
+    lines.push("| \u8BAD\u7EC3\u9879\u76EE | \u6B21\u6570 | \u7EC4\u6570 | \u8BAD\u7EC3\u5F53\u91CF |", "| --- | --- | --- | --- |");
+    for (const row of result.exerciseRows) {
+      const ex = opts.exercises.find((entry) => entry.id === row.exerciseId);
+      lines.push(`| ${mdCell(ex ? ex.name : row.exerciseId)} | ${row.times} | ${row.sets} | ${Math.round(row.equivalent)} |`);
+    }
+  };
+  if (byExercise) {
+    lines.push("## \u6309\u8BAD\u7EC3\u9879\u76EE", "");
+    exerciseTable();
+    lines.push("", "## \u6BCF\u65E5\u6298\u7B97", "");
+  }
+  lines.push("## \u6309\u65E5\u660E\u7EC6", "");
+  lines.push("| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |", "| --- | --- | --- | --- |");
+  for (const item of result.series) {
+    const log = result.logs.find((entry) => entry.date === String(item.date));
+    const feelings = log && Array.isArray(log.items) ? [...new Set(log.items.map((it) => it.feeling).filter(Boolean))].join("\u3001") : "";
+    lines.push(`| ${item.date} | ${item.equivalent} | ${item.sets} | ${mdCell(feelings) || "-"} |`);
+  }
+  if (!byExercise) {
+    lines.push("", "## \u6309\u8BAD\u7EC3\u9879\u76EE", "");
+    exerciseTable();
+  }
+  lines.push("", "## \u6253\u5361\u8BB0\u5F55", "");
+  if (!result.logs.length) lines.push("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_");
+  else {
+    for (const log of result.logs) {
+      lines.push(`### ${log.date} \xB7 ${mdCell(log.planName)}`, "");
+      const items = Array.isArray(log.items) ? log.items : [];
+      for (const item of items) {
+        const rest = opts.num(item.restSeconds, 0, 3600) || opts.restDefault;
+        lines.push(`- ${itemLabel(item, opts)} \xB7 \u4F11\u606F ${rest} \u79D2${item.feeling ? " \xB7 " + mdCell(item.feeling) : ""}`);
+      }
+      lines.push("");
+    }
+  }
+  lines.push("", "---", "", "\u7531 keep-fit \u63D2\u4EF6\u751F\u6210\u3002");
+  return lines.join("\n");
+}
+
+// src/host/reveal.ts
+import { execFile, spawn } from "node:child_process";
+import { basename, dirname, join as join2 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/host/storage.ts
+import { promises as fsp2 } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+var DATA_FILE = "keep-fit.json";
+var DATA_DIR_NAME = "keep-fit";
+function resolveDataDir(env = process.env) {
+  const base = (env.DSH_HOME || "").trim();
+  if (base) return join(base, DATA_DIR_NAME);
+  return join(homedir(), ".dsh", DATA_DIR_NAME);
+}
+function windowsPath(value) {
+  return String(value).split("/").join("\\");
+}
+async function readJsonFile(file) {
+  let raw;
+  try {
+    raw = await fsp2.readFile(file, "utf8");
+  } catch (error) {
+    if (error && error.code === "ENOENT") return { data: emptyData(), recoveredFrom: "" };
+    throw error;
+  }
+  try {
+    return { data: JSON.parse(raw), recoveredFrom: "" };
+  } catch {
+    const backup = `${file}.broken-${Date.now()}`;
+    try {
+      await fsp2.copyFile(file, backup);
+    } catch {
+    }
+    return { data: emptyData(), recoveredFrom: backup };
+  }
+}
+async function writeJsonFile(file, data) {
+  const dir = file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
+  await fsp2.mkdir(dir, { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  await fsp2.writeFile(tmp, `${JSON.stringify(data, null, 2)}
+`, "utf8");
+  await fsp2.rename(tmp, file);
+}
+function createCapabilities(options = {}) {
+  const dataDir = options.dataDir || resolveDataDir();
+  const dataFile = options.dataFile || windowsPath(join(dataDir, DATA_FILE));
+  let tail = Promise.resolve();
+  const withData = (mutate) => {
+    const run = async () => {
+      const { data, recoveredFrom } = await readJsonFile(dataFile);
+      if (recoveredFrom) data.recoveredFrom = recoveredFrom;
+      const result = mutate ? await mutate(data) : data;
+      if (mutate && result !== void 0 && result !== null) {
+        const payload = result;
+        if (payload && typeof payload === "object" && "recoveredFrom" in payload) {
+          delete payload.recoveredFrom;
+        }
+        await writeJsonFile(dataFile, payload);
+      }
+      return result;
+    };
+    const next = tail.then(run, run);
+    tail = next.then(
+      () => void 0,
+      () => void 0
+    );
+    return next;
+  };
+  return { withData, dataFile };
+}
+function resourcesDirOf(here) {
+  return join(here, "..", "resources");
+}
+
+// src/host/reveal.ts
+var REVEAL_PS1_NAME = "raise-ps.ps1";
+function moduleDir(moduleUrl) {
+  return dirname(fileURLToPath(moduleUrl));
+}
+function runPowerShellScript(script, args) {
+  return new Promise((resolve) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", windowsPath(script), ...args],
+      { timeout: 15e3, windowsHide: true, encoding: "utf8" },
+      (error, stdout, stderr) => {
+        const detail = error ? Buffer.from(stderr || "", "latin1").toString("utf8").trim() || error.message : "";
+        resolve({ launched: !error, error: detail });
+      }
+    );
+  });
+}
+function spawnDetached(command, args) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+    } catch {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => resolve(true), 1200);
+    child.once("error", () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.once("spawn", () => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+    child.unref();
+  });
+}
+async function launchReveal(dir, focusFile, revealScript) {
+  if (process.platform === "win32") {
+    const args = ["-Target", windowsPath(dir)];
+    if (focusFile) args.push("-Focus", windowsPath(focusFile));
+    return runPowerShellScript(revealScript, args);
+  }
+  const [command, commandArgs] = process.platform === "darwin" ? ["open", ["-R", focusFile || dir]] : ["xdg-open", [dir]];
+  return { launched: await spawnDetached(command, commandArgs), error: "" };
+}
+
+// src/host/routes.ts
+var MAX_LOGS = 2e4;
+var REPORTS_DIR = "reports";
+function upsert(list, entity, limit, front = false) {
+  const index = list.findIndex((item) => item.id === entity.id);
+  if (index >= 0) list[index] = entity;
+  else if (front) list.unshift(entity);
+  else list.push(entity);
+  if (list.length > limit) list.splice(0, list.length - limit);
+}
+function createRoutes(deps) {
+  const { store, dataDir, dataFile, revealScript } = deps;
+  const withData = store.withData;
+  const markdownOptions = {
+    exercises: EXERCISES,
+    restDefault: 120,
+    num: (value, min, max) => num(value, min, max),
+    weekStart: (key) => weekStart(key),
+    shiftKey: (key, delta) => shiftKey(key, delta)
+  };
+  return {
+    /** 一次拿全量：前端首屏用。 */
+    async state() {
+      const data = await withData();
+      return { ok: true, data, exercises: EXERCISES, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    },
+    async "template.save"(body) {
+      const raw = body.template && typeof body.template === "object" ? body.template : body;
+      const template = normalizeTemplate(raw);
+      await withData((data) => {
+        upsert(data.templates, template, 200, true);
+        return data;
+      });
+      return { ok: true, template };
+    },
+    async "template.delete"(body) {
+      const id = text(body.id, 80) || text(body.templateId, 80);
+      if (!id) return { ok: false, error: "missing-id" };
+      await withData((data) => {
+        data.templates = data.templates.filter((item) => item.id !== id);
+        return data;
+      });
+      return { ok: true, id };
+    },
+    async "plan.save"(body) {
+      const raw = body.plan && typeof body.plan === "object" ? body.plan : body;
+      const plan = normalizePlan(raw);
+      await withData((data) => {
+        upsert(data.plans, plan, 3e3);
+        return data;
+      });
+      return { ok: true, plan };
+    },
+    async "plan.delete"(body) {
+      const id = text(body.id, 80) || text(body.planId, 80);
+      if (!id) return { ok: false, error: "missing-id" };
+      await withData((data) => {
+        data.plans = data.plans.filter((item) => item.id !== id);
+        return data;
+      });
+      return { ok: true, id };
+    },
+    async "plan.checkin"(body) {
+      const planId = text(body.id, 80) || text(body.planId, 80);
+      if (!planId) return { ok: false, error: "missing-id" };
+      const feasibility = await withData();
+      const found = feasibility.plans.find((item) => item.id === planId);
+      if (!found) throw Object.assign(new Error("\u8BA1\u5212\u4E0D\u5B58\u5728"), { status: 404, code: "plan-not-found" });
+      let record;
+      const plan = await withData((data) => {
+        const target = data.plans.find((item) => item.id === planId);
+        if (!target) throw Object.assign(new Error("\u8BA1\u5212\u4E0D\u5B58\u5728"), { status: 404, code: "plan-not-found" });
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        target.done = true;
+        target.doneAt = now;
+        target.updatedAt = now;
+        const log = normalizeLog({
+          ...target,
+          id: normalizeLog({ ...target, id: `log_${target.id}` }).id,
+          planId: target.id,
+          planName: target.name,
+          checkinAt: now
+        });
+        const index = data.logs.findIndex((item) => item.planId === target.id && item.date === target.date);
+        if (index >= 0) data.logs[index] = log;
+        else data.logs.push(log);
+        if (data.logs.length > MAX_LOGS) data.logs = data.logs.slice(-MAX_LOGS);
+        record = log;
+        return data;
+      });
+      return { ok: true, log: record, plan, id: planId };
+    },
+    async "plan.cancel"(body) {
+      const planId = text(body.id, 80) || text(body.planId, 80);
+      if (!planId) return { ok: false, error: "missing-id" };
+      await withData((data) => {
+        const target = data.plans.find((plan) => plan.id === planId);
+        if (target) {
+          target.done = false;
+          target.doneAt = "";
+          target.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        }
+        data.logs = data.logs.filter((log) => log.planId !== planId);
+        return data;
+      });
+      return { ok: true, id: planId };
+    },
+    /**
+     * 清空历史：只删训练记录，**模板和计划不动**（模板是配置，计划是当天安排）。
+     * 必须 return data —— 这里曾把统计对象当返回值写进文件，整份数据被覆盖过。
+     */
+    async "history.clear"() {
+      let removed = 0;
+      const data = await withData((current) => {
+        removed = current.logs.length;
+        current.logs = [];
+        return current;
+      });
+      return { ok: true, removed: { logs: removed }, ...data };
+    },
+    async "data.reveal"(body, query) {
+      const targetDir = windowsPath(dataDir);
+      const selectFile = (query?.select ?? "1") !== "0";
+      const file = windowsPath(dataFile);
+      const exists = await fsp3.access(file).then(() => true).catch(() => false);
+      const reveal = await launchReveal(targetDir, selectFile && exists ? file : "", revealScript);
+      return { ok: true, launched: reveal.launched, error: reveal.error, path: targetDir, file: exists ? file : "" };
+    },
+    /**
+     * 统计导出：
+     * - format=json（默认）回结构化数据，前端拿去直接下载；
+     * - ?format=md 由路由层按 Markdown 文本返回；
+     * - ?write=1 时额外把 Markdown 写到 $DSH_HOME/keep-fit/reports/ 并返回绝对路径。
+     */
+    async "stats.export"(body, query) {
+      const q = query || {};
+      const scope = ["day", "week", "month"].includes(q.scope) ? q.scope : "week";
+      const byExercise = q.by === "exercise" || q.by === "item";
+      const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : dateKey();
+      const data = await withData();
+      const result = { ...buildExportStats(normalizeData(data), scope, anchor, markdownOptions), byExercise };
+      const markdown = renderMarkdown(result, markdownOptions);
+      const filename = "\u5065\u8EAB\u6253\u5361-" + (byExercise ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : scope) + "-" + result.from + (result.from === result.to ? "" : "_" + result.to) + ".md";
+      let written = "";
+      if (q.write === "1" || body?.write === 1) {
+        const dir = join3(dataDir, REPORTS_DIR);
+        await fsp3.mkdir(dir, { recursive: true });
+        written = windowsPath(join3(dir, filename));
+        await fsp3.writeFile(written, markdown, "utf8");
+      }
+      return { ok: true, filename, markdown, written, stats: result };
+    },
+    /** 供 e2e 用：把模板/计划/记录全归一一次，顺手回写（幂等）。 */
+    async "data.normalize"() {
+      const data = await withData((current) => normalizeData(current));
+      return { ok: true, logs: data.logs.length, plans: data.plans.length, templates: data.templates.length };
+    }
+  };
+}
+
+// src/host/index.ts
+var name = "keep-fit";
+var inject = ["webServer"];
+var ROUTE_SEGMENT = "/keep-fit-api";
+function apply(ctx) {
+  const dataDir = resolveDataDir();
+  const dataFile = windowsPath(path.join(dataDir, DATA_FILE));
+  const here = moduleDir(import.meta.url);
+  const revealScript = path.join(here, REVEAL_PS1_NAME);
+  const resourcesDir = resourcesDirOf(here);
+  const getIcon = createIconReader(resourcesDir);
+  const store = createCapabilities({ dataFile });
+  const routes = createRoutes({ store, dataDir, dataFile, revealScript });
+  async function handle(rest, method, body, query) {
+    if (rest === "icon.svg" && method === "GET") {
+      const svg = await getIcon.read();
+      return {
+        kind: "raw",
+        status: 200,
+        headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "max-age=3600" },
+        body: svg ?? Buffer.alloc(0)
+      };
+    }
+    const handler = routes[rest];
+    if (typeof handler !== "function") {
+      return { kind: "json", status: 404, payload: { ok: false, error: "not-found", detail: rest } };
+    }
+    const payload = method === "GET" || method === "HEAD" ? {} : parseJsonBody(body);
+    const value = await handler(payload, query);
+    if (query?.format === "md" && typeof value?.markdown === "string") {
+      return {
+        kind: "raw",
+        status: 200,
+        headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" },
+        body: Buffer.from(value.markdown, "utf8")
+      };
+    }
+    return { kind: "json", status: 200, payload: value };
+  }
+  ctx.effect(
+    () => ctx.webServer.register({
+      kind: "prefix",
+      path: ROUTE_SEGMENT,
+      handler: async (req, res) => {
+        try {
+          if (!isTrustedLocalRequest(req)) {
+            sendJson(res, 401, { ok: false, error: "forbidden-origin" });
+            return;
+          }
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const rest = decodeURIComponent(url.pathname.slice(ROUTE_SEGMENT.length + 1));
+          const method = req.method ?? "GET";
+          const readsBody = method === "POST" || method === "PUT" || method === "PATCH";
+          const body = readsBody ? await readBody(req) : "";
+          const reply = await handle(rest, method, body, Object.fromEntries(url.searchParams));
+          if (reply.kind === "raw") {
+            res.writeHead(reply.status, { ...reply.headers, "content-length": reply.body.byteLength });
+            res.end(reply.body);
+            return;
+          }
+          sendJson(res, reply.status, reply.payload);
+        } catch (error) {
+          const status = typeof error?.status === "number" ? error.status : 500;
+          if (status === 500) ctx.logger?.warn?.(`[keep-fit] route failed: ${error instanceof Error ? error.message : String(error)}`);
+          if (!res.writableEnded) {
+            sendJson(res, status, {
+              ok: false,
+              error: status === 500 ? "internal-error" : "bad-request",
+              detail: error instanceof Error ? error.message : String(error)
+            });
+          }
+        }
+      }
+    }),
+    `keep-fit: ${ROUTE_SEGMENT} api route`
+  );
+  ctx.logger?.info?.(`[keep-fit] \u6570\u636E\u6587\u4EF6\uFF1A${dataFile} \xB7 \u52A0\u8F7D\u4E8E ${(/* @__PURE__ */ new Date()).toISOString()}`);
+}
+export {
+  apply,
+  inject,
+  name
+};

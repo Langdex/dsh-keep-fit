@@ -1,0 +1,66 @@
+/**
+ * 面板外壳：标题 + 四个分页（今日计划 / 计划模板 / 统计 / 历史）。
+ *
+ * 这里是唯一订阅数据仓的组件：子视图只收 props，
+ * 这样每个分页都能单独渲染测试，也不会各自发起重复请求。
+ */
+import React from 'react'
+import { dateKey } from '@shared/date'
+import { useStore, useStateSafe, useEffectSafe } from './hooks'
+import { TodayView } from './views/TodayView'
+import { TemplatesView } from './views/TemplatesView'
+import { StatsView } from './views/StatsView'
+import { HistoryView } from './views/HistoryView'
+import { Msg } from './components/basic'
+
+const TABS = [
+  { key: 'today', label: '今日计划' },
+  { key: 'templates', label: '计划模板' },
+  { key: 'stats', label: '统计' },
+  { key: 'history', label: '历史' },
+] as const
+
+export interface PanelViewProps {
+  title?: () => string
+  fetchJson?: <T = any>(path: string, body?: unknown) => Promise<T>
+  downloadText?: (filename: string, content: string, mime?: string) => void
+}
+
+export function PanelView(props: PanelViewProps) {
+  const [tab, setTab] = useStateSafe<string>('today')
+  const store = useStore()
+  const heading = props.title ? props.title() : '健身打卡'
+
+  useEffectSafe(() => {
+    if (!store.loaded) void store.refresh()
+    // 只在首次挂载时拉一次；之后的刷新由写操作驱动。
+  }, [])
+
+  const body = !store.loaded
+    ? React.createElement('div', { className: 'kf-empty' }, store.error ? `加载失败：${store.error}` : '正在加载数据…')
+    : tab === 'templates'
+      ? React.createElement(TemplatesView, { data: store.data, saveTemplate: store.mutate })
+      : tab === 'stats'
+        ? React.createElement(StatsView, { data: store.data, onSaved: () => void store.refresh(), fetchJson: store.fetchJson, downloadText: props.downloadText })
+        : tab === 'history'
+          ? React.createElement(HistoryView, { data: store.data, onChanged: () => void store.refresh(), fetchJson: store.fetchJson, mutate: store.mutate })
+          : React.createElement(TodayView, { data: store.data, onSaved: () => undefined, savePlan: store.mutate })
+
+  return React.createElement(
+    'div',
+    { className: 'kf-root' },
+    React.createElement(
+      'div',
+      { className: 'kf-head' },
+      React.createElement('h2', { className: 'kf-title' }, heading),
+      React.createElement('span', { className: 'kf-sub' }, `${dateKey()} · 记录今天的训练，打卡后进历史与统计`),
+    ),
+    store.error && store.loaded ? React.createElement(Msg, { tone: 'err' }, store.error) : null,
+    React.createElement(
+      'div',
+      { className: 'kf-tabs' },
+      TABS.map((entry) => React.createElement('button', { key: entry.key, type: 'button', className: 'kf-tab', 'data-active': String(tab === entry.key), onClick: () => setTab(entry.key) }, entry.label)),
+    ),
+    body,
+  )
+}

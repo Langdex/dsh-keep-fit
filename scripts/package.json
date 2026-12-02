@@ -1,0 +1,52 @@
+{
+  "name": "keep-fit",
+  "version": "1.0.0",
+  "description": "健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "raise-ps.ps1",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "assets"
+  ],
+  "icon": "./icon.svg",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "fitness",
+    "workout",
+    "keep-fit"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-client-ui-layout": "*"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}
