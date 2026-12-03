@@ -2,6 +2,24 @@
 
 DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周/月与训练项目的统计、历史记录管理，并支持导出 Markdown。
 
+## 界面预览
+
+**今日计划**
+
+<img src="./assets/screenshots/today.png" width="971" height="550" alt="今日计划">
+
+**计划模板**
+
+<img src="./assets/screenshots/templates.png" width="974" height="671" alt="计划模板">
+
+**统计**
+
+<img src="./assets/screenshots/stats.png" width="981" height="674" alt="统计">
+
+**历史**
+
+<img src="./assets/screenshots/history.png" width="985" height="542" alt="历史">
+
 - **形态**：一个宿主（Node）插件 + 一个客户端（React）面板
 - **入口**：左侧栏「健身打卡」，点开是主面板，内含 *今日计划 / 计划模板 / 统计 / 历史* 四个标签页
 - **数据**：全部存在本地一个 JSON 文件里，不联网

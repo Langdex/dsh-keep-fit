@@ -2,6 +2,23 @@
 
 DeepSeek Harness（DSH）插件：给「每天练什么、练了多少」做记录与统计。安装后在左侧栏出现哑铃图标入口，面板内有四个分页。
 
+## 界面预览
+
+**今日计划**
+
+<img src="https://raw.githubusercontent.com/Langdex/dsh-keep-fit/main/assets/screenshots/today.png" width="971" height="550" alt="今日计划">
+
+**计划模板**
+
+<img src="https://raw.githubusercontent.com/Langdex/dsh-keep-fit/main/assets/screenshots/templates.png" width="974" height="671" alt="计划模板">
+
+**统计**
+
+<img src="https://raw.githubusercontent.com/Langdex/dsh-keep-fit/main/assets/screenshots/stats.png" width="981" height="674" alt="统计">
+
+**历史**
+
+<img src="https://raw.githubusercontent.com/Langdex/dsh-keep-fit/main/assets/screenshots/history.png" width="985" height="542" alt="历史">
 ## 安装
 
 在 DSH 的插件市场 / 插件管理器里搜 `@langdex/dsh-keep-fit` 安装，重启客户端即可。
