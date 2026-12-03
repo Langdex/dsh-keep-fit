@@ -11,8 +11,12 @@ DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周
   - `state`、`data.normalize`、`data.reveal`
   - `template.save` / `template.delete`
   - `plan.save` / `plan.delete` / `plan.checkin` / `plan.cancel`
+    - 打卡记录用 `planId` 挂在计划上：`plan.cancel` 撤销打卡时删记录，`plan.delete` 删计划时也把它的记录一起删（否则历史里会留下点不开、撤销不掉的孤儿，统计还会算进去）。返回里的 `removedLogs` 就是被一并清掉的记录条数
   - `history.clear`、`stats.export`（可导出 Markdown）
-- **版本**：见 `scripts/package.json`
+  - `plugin.info`（包名/版本/仓库/许可）、`update.check`（查 GitHub tag 比版本）
+- **版本**：见 `scripts/package.json`。面板顶部那一行与「关于」弹窗都从这份文件读，改版本只改一处
+- **包名**：`@langdex/dsh-keep-fit`（npm 要求全小写）。宿主的模块表按包名建行，所以 `client.js` 注册时用的 id 也由构建脚本从 `package.json` 里读，不要手写
+- **仓库**：<https://github.com/Langdex/dsh-keep-fit>
 
 > 数据文件由插件自己维护。手改也可以，但要保持 JSON 合法；插件读取时会做归一化，字段缺失或类型不对不会崩，只会被补默认值，坏文件会被备份成 `dsh-keep-fit.json.broken-<时间戳>`。
 >
@@ -54,6 +58,7 @@ src/
 │   ├─ http.ts         请求来源校验、body 解析、图标读取
 │   ├─ stats.ts        统计计算（按日/周/月/项目聚合）
 │   ├─ markdown.ts     导出 Markdown 的排版
+│   ├─ update.ts       读 package.json 得到包名/版本/仓库，并查 GitHub tag 比版本
 │   └─ reveal.ts       调用系统文件管理器打开数据文件
 │
 ├─ client/            前端：跑在界面里（React）
@@ -61,14 +66,14 @@ src/
 │   ├─ store.ts        全局数据 store（拉取、提交、订阅）
 │   ├─ api.ts          fetch 封装（路径解析、错误处理）
 │   ├─ hooks.ts        useStore 等 hooks
-│   ├─ shell.ts        面板外壳：标题栏 + 四个标签页
-│   ├─ PanelIcon.ts    侧栏用的哑铃图标
+│   ├─ shell.ts        面板外壳：顶部信息条 + 四个标签页
+│   ├─ PanelIcon.ts    哑铃图标（侧栏入口与面板顶部共用同一段 path）
 │   ├─ styles.ts       插件全部 CSS
 │   ├─ logic.ts        打卡相关的纯函数（当量换算、草稿生成…）
 │   ├─ stats.ts        前端统计聚合
 │   ├─ components/
 │   │   ├─ basic.ts    Field / Btn / Msg 等基础组件
-│   │   └─ chart.ts    图表：优先用宿主提供的 AXI 图表，拿不到就退化成纯 div 柱图
+│   │   ├─ PluginHeader.ts  顶部信息条（名称/版本/包名/检查更新/仓库）与「关于」弹窗（Esc 可关）
 │   └─ views/
 │       ├─ TodayView.ts       今日计划：勾选打卡、编辑训练项
 │       ├─ TemplatesView.ts   计划模板：保存/套用/删除
@@ -87,8 +92,9 @@ src/
 | `probe.mjs` | 在假宿主里加载 `client.js`，断言注册了侧栏与主面板、模块只导出 `inject/apply`、无告警 | 无 |
 | `client-compat.mjs` | 静态检查构建产物是否符合宿主契约（普通脚本、无顶层 import、不在顶层解析 React、`slots.inject` 传字符串…） | 无 |
 | `render-check.mjs` | 用假 React 真渲染各视图，抓「组件里直接调 fetch」这类退化 | 无 |
+| `notice-check.mjs` | 用假时钟验证「检查更新」的提示条 5 秒后自动消失、连点只保留最新计时 | 无 |
 | `norm-check.mjs` | 归一化函数对脏数据的容错 | 无 |
-| `host-check.mjs` | 后端各接口的单元级验证（临时目录里读写） | 无 |
+| `host-check.mjs` | 后端各接口的单元级验证（临时目录里读写；不调 `data.reveal`，避免自检弹出资源管理器） | 无 |
 | `link-check.mjs` | 在线检查插件路由是否正常（`node tools/link-check.mjs <端口>`） | 需要 DSH 在跑 |
 | `loader-check.mjs` | 用**真的 Cordis** 加载产物，断言插件状态进入 `active` 且两个槽位都注册成功 | 见下 |
 | `e2e.mjs` | 走真实后端跑一遍保存→打卡→撤销→删除（`node tools/e2e.mjs <端口>`） | 需要 DSH 在跑 |
@@ -111,7 +117,7 @@ src/
 1. 缺依赖就自动 `npm install`
 2. `tsc --noEmit` 类型检查（不产出文件，只报错）
 3. `node build.mjs` 打包到 `scripts/`
-4. 跑 `probe` + `client-compat` 自检
+4. 跑 `probe` + `client-compat` + `notice-check` 自检
 
 看到「构建完成」即成功。
 

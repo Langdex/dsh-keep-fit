@@ -43,12 +43,22 @@ async function main() {
     outfile: join(root, 'storage.mjs'),
     logLevel: 'silent',
   })
+  await build({
+    entryPoints: [join(projectRoot, 'src/host/update.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    outfile: join(root, 'update.mjs'),
+    logLevel: 'silent',
+  })
   const { createRoutes } = await import(pathToFileURL(join(root, 'routes.mjs')).href)
   const { createCapabilities } = await import(pathToFileURL(join(root, 'storage.mjs')).href)
   await fsp.writeFile(bundle, '', 'utf8')
 
   const store = createCapabilities({ dataFile })
-  const routes = createRoutes({ store, dataDir, dataFile: dataFile.split('/').join('\\'), revealScript })
+  const meta = { name: 'dsh-keep-fit', version: '0.0.0-test', description: 'host-check', license: 'MIT', repository: 'Langdex/dsh-keep-fit' }
+  const routes = createRoutes({ store, dataDir, dataFile: dataFile.split('/').join('\\'), revealScript, meta })
 
   const empty = await routes.state({}, {})
   check('初始状态为空', empty.ok === true && empty.data.plans.length === 0)
@@ -70,8 +80,10 @@ async function main() {
   check('记录 1 条', afterCheckin.data?.logs || afterCheckin.logs || [].length === 1)
 
   const exported = await routes['stats.export']({}, { scope: 'month', anchor: '2026-12-02' })
-  check('统计包含当天', exported.stats.dayCount === 1 && exported.stats.equivalent === 6, `equivalent=${exported.stats.equivalent} dayCount=${exported.stats.dayCount}`)
+  // 当量口径：单组当量 × 组数（平板支撑 60 秒 = 6 个当量/组 × 3 组 = 18）
+  check('统计当量按 单组×组数 计算', exported.stats.dayCount === 1 && exported.stats.equivalent === 18, `equivalent=${exported.stats.equivalent} dayCount=${exported.stats.dayCount}`)
   check('Markdown 生成', typeof exported.markdown === 'string' && exported.markdown.includes('健身打卡统计'))
+  check('Markdown 合计也是乘过组数的当量', exported.markdown.includes('训练当量合计：18'), exported.markdown.split('\n').find((line) => line.includes('训练当量合计')) || '')
   check('文件名含区间', /健身打卡-.*2026-12-01_2026-12-31\.md$/.test(exported.filename), exported.filename)
 
   const cleared = await routes['history.clear']({}, {})
@@ -91,10 +103,23 @@ async function main() {
   const afterCancel = await routes.state({}, {})
   check('取消后 done=false', (afterCancel.data?.plans || afterCancel.plans || []).find((item) => item.id === planId)?.done === false)
 
+  // 删除已打卡的计划：打卡记录按 planId 索到计划上，计划删了记录不能留
+  const second = await routes['plan.save']({ plan: { date: '2026-12-03', name: '待删计划', items: [{ exerciseId: 'squat', reps: 20, sets: 3, restSeconds: 60 }] } }, {})
+  const secondId = second.plan?.id
+  const secondCheck = await routes['plan.checkin']({ id: secondId }, {})
+  const beforeDelete = await routes.state({}, {})
+  check('待删计划已打卡', secondCheck.ok === true && (beforeDelete.data?.logs || beforeDelete.logs || []).some((log) => log.planId === secondId))
+  const removedDone = await routes['plan.delete']({ id: secondId }, {})
+  const afterDoneDelete = await routes.state({}, {})
+  check('删除已打卡计划返回记录条数', removedDone.ok === true && removedDone.removedLogs === 1, String(removedDone.removedLogs))
+  check('删除后计划消失', !(afterDoneDelete.data?.plans || afterDoneDelete.plans || []).some((item) => item.id === secondId))
+  check('删除后打卡记录一并消失', !(afterDoneDelete.data?.logs || afterDoneDelete.logs || []).some((log) => log.planId === secondId))
+
   const deleted = await routes['template.delete']({ id: tpl.template?.id }, {})
   check('模板删除', deleted.ok === true)
-  const reveal = await routes['data.reveal']({}, {})
-  check('打开文件返回路径', reveal.ok === true && typeof reveal.path === 'string' && reveal.path.includes('dsh-keep-fit'), `launched=${reveal.launched}`)
+  // 这里以前真的调 routes['data.reveal']，每跑一次自检就弹一个资源管理器窗口。
+  // 该功能已人工确认没问题，改成只验路由是否挂上，不再产生副作用。
+  check('打开文件路由已注册', typeof routes['data.reveal'] === 'function')
 
   // 插件 ID 从 keep-fit 改成 dsh-keep-fit：旧目录的数据必须自动搬到新目录，不能丢历史
   const legacyBase = join(root, 'legacy')
@@ -110,6 +135,17 @@ async function main() {
   const migratedState = await migratedStore.withData()
   check('旧目录数据自动迁移', (migratedState.plans || []).some((item) => item.id === 'legacy-1'), migratedStore.dataFile)
   check('旧文件原地保留', await fsp.readFile(join(legacyOldDir, 'keep-fit.json'), 'utf8').then(() => true, () => false))
+
+  // 顶部信息条与「关于」：包名/版本/仓库都从 plugin.info 来，前端不写死版本号
+  const info = await routes['plugin.info']({}, {})
+  check('plugin.info 返回包信息', info.ok === true && info.meta.version === '0.0.0-test' && info.meta.repository === 'Langdex/dsh-keep-fit', JSON.stringify(info.meta))
+
+  // 更新检查的纯函数部分（不打网络）：版本比较与从 tag 里挑最大
+  const update = await import(pathToFileURL(join(root, 'update.mjs')).href)
+  check('版本比较', update.compareVersion('1.2.0', '1.1.9') === 1 && update.compareVersion('v1.0.0', '1.0.0') === 0 && update.compareVersion('1.0.0', '1.0.1') === -1)
+  check('从 tag 里挑最新', update.pickLatest(['v0.9.1', 'v0.10.0', 'nightly', 'v0.9.9']) === '0.10.0', update.pickLatest(['v0.9.1', 'v0.10.0', 'nightly', 'v0.9.9']))
+  const parsed = update.readPluginMeta(JSON.stringify({ name: '@langdex/dsh-keep-fit', version: '1.2.3', license: 'MIT', repository: { type: 'git', url: 'git+https://github.com/Langdex/dsh-keep-fit.git' } }))
+  check('解析 package.json 仓库', parsed.repository === 'Langdex/dsh-keep-fit' && parsed.name === '@langdex/dsh-keep-fit', parsed.repository)
 
   for (const [name, ok, detail] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : ' → ' + detail}`)
   const failed = checks.filter((item) => !item[1]).length

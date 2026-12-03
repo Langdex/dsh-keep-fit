@@ -53,7 +53,8 @@ if (pluginBlock) {
 }
 
 // 4) React 必须来自宿主的模块表（factory 参数 require），不能在顶层直接 import。
-check(/factory:\s*\(require2?\)\s*=>/.test(client), 'factory 接收宿主 require')
+// 产物里 factory 可能是内联字面量，也可能是先赋给变量再复用（双 id 注册就是后者），两种都算合格。
+check(/factory[:\s=]*\(?\s*require2?\s*\)?\s*=>/.test(client), 'factory 接收宿主 require')
 check(/require2?\("react"\)/.test(client), 'React 通过 require("react") 从模块表取')
 
 // 5) 服务注入：apply 里只可访问 inject 声明的服务名。
@@ -81,7 +82,7 @@ const key = [...client.matchAll(/key:\s*PANEL_ID/g)].length
 check(ids >= 1 && key >= 1, '侧栏 entry 的 id 与 main 面板 key 同源（PANEL_ID）', `id:${ids} key:${key}`)
 
 // 7) 构建产物顶层不能提前解析 React：真正取 React 的代码必须在 factory 内。
-const factoryIdx = client.indexOf('factory: (require')
+const factoryIdx = Math.max(client.indexOf('factory: (require'), client.indexOf('factory = (require'))
 const reactIdx = client.indexOf('require2("react")')
 check(factoryIdx > 0 && reactIdx > factoryIdx, 'React 解析发生在 factory 内部（materialize 时）', '顶层解析会让整个 bundle 在宿主初始化阶段抛错')
 

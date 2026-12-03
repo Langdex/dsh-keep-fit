@@ -8,9 +8,11 @@
 import React from 'react'
 import type { Log } from '@shared/types'
 import { dateKey } from '@shared/date'
+import { formatTime } from '@shared/time'
 import { EXERCISE_MAP } from '@shared/exercises'
-import { useStateSafe } from '../hooks'
+import { useAutoNotice, useStateSafe } from '../hooks'
 import { Btn, Empty, Msg } from '../components/basic'
+import { itemTitle } from '../logic'
 
 export interface HistoryViewProps {
   data: { logs: Log[] }
@@ -19,13 +21,8 @@ export interface HistoryViewProps {
   mutate?: (path: string, body?: unknown, okText?: string) => Promise<{ ok: boolean; message: string }>
 }
 
-function logItems(log: Log): { label: string; summary: string }[] {
-  return (log.items || []).map((item) => {
-    const exercise = EXERCISE_MAP.get(item.exerciseId)
-    const label = exercise ? exercise.label : item.exerciseId
-    const summary = exercise && exercise.timed ? `${item.duration || 0} 秒 × ${item.sets || 1} 组` : `${item.reps || 0} 个 × ${item.sets || 1} 组`
-    return { label, summary }
-  })
+function logItems(log: Log): string[] {
+  return (log.items || []).map((item) => itemTitle(item, true))
 }
 
 export function itemsReps(log: Log): number {
@@ -40,7 +37,8 @@ export function HistoryView(props: HistoryViewProps) {
   const { data, onChanged, fetchJson, mutate } = props
   const [confirming, setConfirming] = useStateSafe(false)
   const [busy, setBusy] = useStateSafe(false)
-  const [message, setMessage] = useStateSafe<{ tone: 'ok' | 'err'; text: string } | null>(null)
+  // 提示条 5 秒后自动消失（和顶部「检查更新」同一个 useAutoNotice）
+  const [message, setMessage] = useAutoNotice<{ tone: 'ok' | 'err'; text: string }>()
   /** 本地“已清空时间戳”：删除成功后立刻隐藏旧记录，不必等刷新往返。 */
   const [clearedAt, setClearedAt] = useStateSafe(0)
 
@@ -95,7 +93,7 @@ export function HistoryView(props: HistoryViewProps) {
       React.createElement(
         'div',
         { className: 'kf-row kf-row-between' },
-        React.createElement('b', null, '训练历史'),
+        React.createElement('b', null, `训练历史 （${logs.length}）`),
         React.createElement(
           'span',
           { className: 'kf-row' },
@@ -120,13 +118,14 @@ export function HistoryView(props: HistoryViewProps) {
                 React.createElement(
                   'div',
                   { key: log.id || `${log.date}-${log.planId}`, className: 'kf-card', style: { gap: '6px' } },
+                  // 左边「计划日期 + 计划名称」，右边写「打卡时间 HH:mm」
                   React.createElement(
                     'div',
                     { className: 'kf-row kf-row-between' },
-                    React.createElement('b', null, log.planName || '训练'),
-                    React.createElement('span', { className: 'kf-muted' }, `${log.date || dateKey()} · ${log.checkinAt ? String(log.checkinAt).slice(0, 16).replace('T', ' ') : ''}`),
+                    React.createElement('b', null, `${log.date || dateKey()} ${log.planName || '训练'}`),
+                    React.createElement('span', { className: 'kf-muted' }, log.checkinAt ? `打卡时间 ${formatTime(log.checkinAt)}` : ''),
                   ),
-                  React.createElement('div', { className: 'kf-row' }, logItems(log).map((row, index) => React.createElement('span', { key: `${row.label}-${index}`, className: 'kf-pill' }, `${row.label} ${row.summary}`))),
+                  React.createElement('div', { className: 'kf-row' }, logItems(log).map((title, index) => React.createElement('span', { key: `${title}-${index}`, className: 'kf-pill' }, title))),
                   React.createElement('span', { className: 'kf-muted' }, `合计约 ${itemsReps(log)} 个当量`),
                 ),
               ),

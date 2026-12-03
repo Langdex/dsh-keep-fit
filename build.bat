@@ -43,6 +43,8 @@ node tools\probe.mjs
 if errorlevel 1 goto checkfail
 node tools\client-compat.mjs
 if errorlevel 1 goto checkfail
+node tools\notice-check.mjs
+if errorlevel 1 goto checkfail
 echo.
 
 echo ==========================================

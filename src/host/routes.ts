@@ -11,8 +11,11 @@ import {
   text,
 } from '../shared/normalize'
 import { dateKey, shiftKey, weekStart } from '../shared/date'
+import { nowDateKey, nowIso } from '../shared/time'
 import { buildExportStats, renderMarkdown } from './markdown'
 import { launchReveal } from './reveal'
+import { checkUpdate } from './update'
+import type { PluginMeta } from './update'
 import type { KeepFitData, Log, Plan, Template } from '../shared/types'
 import type { Capabilities } from './storage'
 import { windowsPath } from './storage'
@@ -32,6 +35,8 @@ export interface RouteDeps {
   dataDir: string
   dataFile: string
   revealScript: string
+  /** 插件自己的 package.json 内容（包名/版本/仓库/许可），界面顶部与「关于」用 */
+  meta: PluginMeta
 }
 
 export type Handler = (body: Record<string, any>, query: Record<string, string>) => Promise<unknown>
@@ -49,7 +54,7 @@ function upsert<T extends { id: string; updatedAt?: string }>(list: T[], entity:
 }
 
 export function createRoutes(deps: RouteDeps): Record<string, Handler> {
-  const { store, dataDir, dataFile, revealScript } = deps
+  const { store, dataDir, dataFile, revealScript, meta } = deps
   const withData = store.withData
 
   const markdownOptions = {
@@ -64,7 +69,7 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
     /** 一次拿全量：前端首屏用。 */
     async state() {
       const data = await withData()
-      return { ok: true, data, exercises: EXERCISES, updatedAt: new Date().toISOString() }
+      return { ok: true, data, exercises: EXERCISES, updatedAt: nowIso() }
     },
 
     async 'template.save'(body) {
@@ -97,15 +102,23 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
       return { ok: true, plan }
     },
 
+    /**
+     * 删除计划。打卡记录用 planId 索到计划上，计划没了记录就是孤儿，
+     * 所以跟 plan.cancel 一样连记录一起删——否则历史里会留下点不开、也撤销不掉的幽灵条目，
+     * 统计里的次数/当量还会把它算进去。
+     */
     async 'plan.delete'(body) {
       const id = text(body.id, 80) || text(body.planId, 80)
       if (!id) return { ok: false, error: 'missing-id' }
+      let removedLogs = 0
       await withData((data) => {
-        // 只删计划，历史记录留着（打卡那一刻的事实不该被计划删除抹掉）。
         data.plans = data.plans.filter((item) => item.id !== id)
+        const before = data.logs.length
+        data.logs = data.logs.filter((item) => item.planId !== id)
+        removedLogs = before - data.logs.length
         return data
       })
-      return { ok: true, id }
+      return { ok: true, id, removedLogs }
     },
 
     async 'plan.checkin'(body) {
@@ -119,7 +132,7 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
       const plan = await withData<KeepFitData>((data) => {
         const target = data.plans.find((item) => item.id === planId)
         if (!target) throw Object.assign(new Error('计划不存在'), { status: 404, code: 'plan-not-found' })
-        const now = new Date().toISOString()
+        const now = nowIso()
         target.done = true
         target.doneAt = now
         target.updatedAt = now
@@ -148,7 +161,7 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
         if (target) {
           target.done = false
           target.doneAt = ''
-          target.updatedAt = new Date().toISOString()
+          target.updatedAt = nowIso()
         }
         data.logs = data.logs.filter((log) => log.planId !== planId)
         return data
@@ -192,7 +205,7 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
       const q = query || {}
       const scope = ['day', 'week', 'month'].includes(q.scope) ? q.scope : 'week'
       const byExercise = q.by === 'exercise' || q.by === 'item'
-      const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : dateKey()
+      const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : nowDateKey()
       const data = await withData()
       const result = { ...buildExportStats(normalizeData(data), scope, anchor, markdownOptions), byExercise }
       const markdown = renderMarkdown(result, markdownOptions)
@@ -217,6 +230,22 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
     async 'data.normalize'() {
       const data = await withData((current) => normalizeData(current))
       return { ok: true, logs: data.logs.length, plans: data.plans.length, templates: data.templates.length }
+    },
+
+    /**
+     * 插件自我介绍：包名、版本、仓库、许可。
+     * 界面顶部那行与「关于」弹窗都读它，避免前端再抄一份版本号。
+     */
+    async 'plugin.info'() {
+      return { ok: true, meta }
+    },
+
+    /**
+     * 检查更新：拿仓库的 tag 和当前版本比。
+     * 没网/被限流/仓库还没打 tag 都正常返回，由前端决定怎么提示。
+     */
+    async 'update.check'() {
+      return checkUpdate(meta.repository, meta.version)
     },
   }
 }

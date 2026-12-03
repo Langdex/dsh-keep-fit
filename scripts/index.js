@@ -1,5 +1,40 @@
+// src/shared/time.ts
+var APP_OFFSET_MINUTES = 8 * 60;
+var OFFSET_MINUTES = APP_OFFSET_MINUTES;
+var pad2 = (value) => String(Math.floor(value)).padStart(2, "0");
+function offsetLabel(minutes = OFFSET_MINUTES) {
+  const sign = minutes < 0 ? "-" : "+";
+  const abs = Math.abs(Math.round(minutes));
+  return `${sign}${pad2(abs / 60)}:${pad2(abs % 60)}`;
+}
+function isoWithOffset(ms = Date.now(), minutes = OFFSET_MINUTES) {
+  const shifted = new Date(ms + minutes * 6e4);
+  const date = `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
+  const time = `${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}:${pad2(shifted.getUTCSeconds())}`;
+  return `${date}T${time}${offsetLabel(minutes)}`;
+}
+function nowIso(minutes = OFFSET_MINUTES) {
+  return isoWithOffset(Date.now(), minutes);
+}
+function nowDateKey(minutes = OFFSET_MINUTES) {
+  return isoWithOffset(Date.now(), minutes).slice(0, 10);
+}
+function toMs(value) {
+  if (value === null || value === void 0 || value === "") return NaN;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "number") return value;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+function formatDateTime(value, minutes = OFFSET_MINUTES) {
+  const ms = toMs(value);
+  if (!Number.isFinite(ms)) return typeof value === "string" ? value : "";
+  return isoWithOffset(ms, minutes).replace("T", " ").slice(0, 16);
+}
+
 // src/host/index.ts
 import * as path from "node:path";
+import { readFileSync } from "node:fs";
 
 // src/host/http.ts
 import { promises as fsp } from "node:fs";
@@ -110,16 +145,9 @@ var EXERCISE_IDS = EXERCISES.map((item) => item.id);
 var REST_DEFAULT = 120;
 
 // src/shared/date.ts
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
-function dateKey(ms = Date.now()) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 function safeDateKey(value) {
   const s = String(value ?? "");
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : nowDateKey();
 }
 function shiftKey(key, delta) {
   const date = /* @__PURE__ */ new Date(`${key}T00:00:00Z`);
@@ -170,7 +198,7 @@ function normalizeItems(list) {
   return list.slice(0, 50).map(normalizeItem);
 }
 function normalizeTemplate(raw, options = {}) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const now = nowIso();
   return {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("tpl"),
     name: text(raw?.name, 60) || "\u672A\u547D\u540D\u6A21\u677F",
@@ -181,7 +209,7 @@ function normalizeTemplate(raw, options = {}) {
   };
 }
 function normalizePlan(raw, options = {}) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const now = nowIso();
   const done = raw?.done === true || options.client === true && raw?.checkedIn === true;
   return {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("plan"),
@@ -197,7 +225,7 @@ function normalizePlan(raw, options = {}) {
   };
 }
 function normalizeLog(raw) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const now = nowIso();
   return {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("log"),
     date: safeDateKey(raw?.date),
@@ -258,8 +286,8 @@ function buildExportStats(data, scope, anchor, opts) {
     const items = Array.isArray(log.items) && log.items.length ? log.items : plan ? plan.items || [] : [];
     const bucket = byDate.get(log.date) ?? { date: log.date, reps: 0, sets: 0 };
     for (const item of items) {
-      const reps = perSet(item, opts.exercises, opts.num);
       const sets = opts.num(item.sets, 0, 100);
+      const reps = perSet(item, opts.exercises, opts.num) * (sets || 1);
       bucket.reps += reps;
       bucket.sets += sets;
       totalReps += reps;
@@ -298,7 +326,7 @@ function renderMarkdown(result, opts) {
   const byExercise = result.byExercise === true;
   const lines = [];
   lines.push(`# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08${byExercise ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : label}\uFF09`, "");
-  lines.push(`> \u751F\u6210\u65F6\u95F4\uFF1A${(/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 16)}`, "");
+  lines.push(`> \u751F\u6210\u65F6\u95F4\uFF1A${formatDateTime(Date.now())}\uFF08UTC+8\uFF09`, "");
   lines.push(`- \u533A\u95F4\uFF1A${result.from} ~ ${result.to}`);
   lines.push(`- \u6253\u5361\u5929\u6570\uFF1A${result.dayCount}`);
   lines.push(`- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A${result.equivalent}`);
@@ -317,7 +345,7 @@ function renderMarkdown(result, opts) {
   if (byExercise) {
     lines.push("## \u6309\u8BAD\u7EC3\u9879\u76EE", "");
     exerciseTable();
-    lines.push("", "## \u6BCF\u65E5\u6298\u7B97", "");
+    lines.push("");
   }
   lines.push("## \u6309\u65E5\u660E\u7EC6", "");
   lines.push("| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |", "| --- | --- | --- | --- |");
@@ -500,6 +528,81 @@ async function launchReveal(dir, focusFile, revealScript) {
   return { launched: await spawnDetached(command, commandArgs), error: "" };
 }
 
+// src/host/update.ts
+var FALLBACK = {
+  name: "@langdex/dsh-keep-fit",
+  version: "0.0.0",
+  description: "\u5065\u8EAB\u6253\u5361\uFF1A\u6BCF\u65E5\u8BAD\u7EC3\u8BA1\u5212\u3001\u6A21\u677F\u590D\u7528\u3001\u65E5/\u5468/\u6708\u4E0E\u8BAD\u7EC3\u9879\u76EE\u7EDF\u8BA1\uFF0C\u652F\u6301\u5BFC\u51FA Markdown\u3002",
+  license: "MIT",
+  repository: "Langdex/dsh-keep-fit"
+};
+function repositoryOf(raw) {
+  const value = typeof raw === "string" ? raw : raw && typeof raw === "object" && typeof raw.url === "string" ? raw.url : "";
+  if (!value) return FALLBACK.repository;
+  return String(value).replace(/^git\+/, "").replace(/^https?:\/\/github\.com\//i, "").replace(/^git@github\.com:/i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+}
+function readPluginMeta(text2) {
+  try {
+    const pkg = JSON.parse(text2);
+    return {
+      name: typeof pkg.name === "string" && pkg.name ? pkg.name : FALLBACK.name,
+      version: typeof pkg.version === "string" && pkg.version ? pkg.version : FALLBACK.version,
+      description: typeof pkg.description === "string" && pkg.description ? pkg.description : FALLBACK.description,
+      license: typeof pkg.license === "string" && pkg.license ? pkg.license : FALLBACK.license,
+      repository: repositoryOf(pkg.repository)
+    };
+  } catch {
+    return { ...FALLBACK };
+  }
+}
+function fallbackMeta() {
+  return { ...FALLBACK };
+}
+function compareVersion(a, b) {
+  const parse = (value) => String(value).replace(/^v/i, "").split(".").map((part) => {
+    const n = Number.parseInt(part.replace(/[^0-9].*$/, ""), 10);
+    return Number.isFinite(n) ? n : 0;
+  });
+  const left = parse(a);
+  const right = parse(b);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (left[i] || 0) - (right[i] || 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+function pickLatest(tags) {
+  let best = "";
+  for (const tag of tags) {
+    const clean = String(tag || "").replace(/^v/i, "").trim();
+    if (!/^\d+(\.\d+)*$/.test(clean)) continue;
+    if (!best || compareVersion(clean, best) > 0) best = clean;
+  }
+  return best;
+}
+async function checkUpdate(repo, current, timeoutMs = 8e3) {
+  const url = `https://github.com/${repo}/releases`;
+  const base = { ok: false, current, latest: "", hasUpdate: false, url, checkedAt: nowIso() };
+  if (!repo) return { ...base, error: "\u6CA1\u6709\u914D\u7F6E\u4ED3\u5E93\u5730\u5740" };
+  try {
+    const response = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "dsh-keep-fit-update-check" },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (response.status === 404) return { ...base, error: "\u4ED3\u5E93\u4E0D\u5B58\u5728\u6216\u8FD8\u662F\u79C1\u6709\u7684" };
+    if (response.status === 403) return { ...base, error: "GitHub \u63A5\u53E3\u9650\u6D41\u4E86\uFF0C\u8FC7\u4E00\u4F1A\u513F\u518D\u8BD5" };
+    if (!response.ok) return { ...base, error: `GitHub \u8FD4\u56DE HTTP ${response.status}` };
+    const list = await response.json();
+    if (!Array.isArray(list) || list.length === 0) return { ...base, ok: true, latest: "" };
+    const latest = pickLatest(list.map((item) => String(item?.name || "")));
+    if (!latest) return { ...base, ok: true, latest: "" };
+    return { ...base, ok: true, latest, hasUpdate: compareVersion(latest, current) > 0 };
+  } catch (error) {
+    const message = error && error.name === "TimeoutError" ? "\u8FDE GitHub \u8D85\u65F6\u4E86" : String(error && error.message || error);
+    return { ...base, error: message };
+  }
+}
+
 // src/host/routes.ts
 var MAX_LOGS = 2e4;
 var REPORTS_DIR = "reports";
@@ -511,7 +614,7 @@ function upsert(list, entity, limit, front = false) {
   if (list.length > limit) list.splice(0, list.length - limit);
 }
 function createRoutes(deps) {
-  const { store, dataDir, dataFile, revealScript } = deps;
+  const { store, dataDir, dataFile, revealScript, meta } = deps;
   const withData = store.withData;
   const markdownOptions = {
     exercises: EXERCISES,
@@ -524,7 +627,7 @@ function createRoutes(deps) {
     /** 一次拿全量：前端首屏用。 */
     async state() {
       const data = await withData();
-      return { ok: true, data, exercises: EXERCISES, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      return { ok: true, data, exercises: EXERCISES, updatedAt: nowIso() };
     },
     async "template.save"(body) {
       const raw = body.template && typeof body.template === "object" ? body.template : body;
@@ -553,14 +656,23 @@ function createRoutes(deps) {
       });
       return { ok: true, plan };
     },
+    /**
+     * 删除计划。打卡记录用 planId 索到计划上，计划没了记录就是孤儿，
+     * 所以跟 plan.cancel 一样连记录一起删——否则历史里会留下点不开、也撤销不掉的幽灵条目，
+     * 统计里的次数/当量还会把它算进去。
+     */
     async "plan.delete"(body) {
       const id = text(body.id, 80) || text(body.planId, 80);
       if (!id) return { ok: false, error: "missing-id" };
+      let removedLogs = 0;
       await withData((data) => {
         data.plans = data.plans.filter((item) => item.id !== id);
+        const before = data.logs.length;
+        data.logs = data.logs.filter((item) => item.planId !== id);
+        removedLogs = before - data.logs.length;
         return data;
       });
-      return { ok: true, id };
+      return { ok: true, id, removedLogs };
     },
     async "plan.checkin"(body) {
       const planId = text(body.id, 80) || text(body.planId, 80);
@@ -572,7 +684,7 @@ function createRoutes(deps) {
       const plan = await withData((data) => {
         const target = data.plans.find((item) => item.id === planId);
         if (!target) throw Object.assign(new Error("\u8BA1\u5212\u4E0D\u5B58\u5728"), { status: 404, code: "plan-not-found" });
-        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const now = nowIso();
         target.done = true;
         target.doneAt = now;
         target.updatedAt = now;
@@ -600,7 +712,7 @@ function createRoutes(deps) {
         if (target) {
           target.done = false;
           target.doneAt = "";
-          target.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          target.updatedAt = nowIso();
         }
         data.logs = data.logs.filter((log) => log.planId !== planId);
         return data;
@@ -638,7 +750,7 @@ function createRoutes(deps) {
       const q = query || {};
       const scope = ["day", "week", "month"].includes(q.scope) ? q.scope : "week";
       const byExercise = q.by === "exercise" || q.by === "item";
-      const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : dateKey();
+      const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : nowDateKey();
       const data = await withData();
       const result = { ...buildExportStats(normalizeData(data), scope, anchor, markdownOptions), byExercise };
       const markdown = renderMarkdown(result, markdownOptions);
@@ -656,6 +768,20 @@ function createRoutes(deps) {
     async "data.normalize"() {
       const data = await withData((current) => normalizeData(current));
       return { ok: true, logs: data.logs.length, plans: data.plans.length, templates: data.templates.length };
+    },
+    /**
+     * 插件自我介绍：包名、版本、仓库、许可。
+     * 界面顶部那行与「关于」弹窗都读它，避免前端再抄一份版本号。
+     */
+    async "plugin.info"() {
+      return { ok: true, meta };
+    },
+    /**
+     * 检查更新：拿仓库的 tag 和当前版本比。
+     * 没网/被限流/仓库还没打 tag 都正常返回，由前端决定怎么提示。
+     */
+    async "update.check"() {
+      return checkUpdate(meta.repository, meta.version);
     }
   };
 }
@@ -672,7 +798,12 @@ function apply(ctx) {
   const resourcesDir = resourcesDirOf(here);
   const getIcon = createIconReader(resourcesDir);
   const store = createCapabilities({ dataFile });
-  const routes = createRoutes({ store, dataDir, dataFile, revealScript });
+  let meta = fallbackMeta();
+  try {
+    meta = readPluginMeta(readFileSync(path.join(here, "package.json"), "utf8"));
+  } catch {
+  }
+  const routes = createRoutes({ store, dataDir, dataFile, revealScript, meta });
   async function handle(rest, method, body, query) {
     if (rest === "icon.svg" && method === "GET") {
       const svg = await getIcon.read();
@@ -736,7 +867,7 @@ function apply(ctx) {
     }),
     `dsh-keep-fit: ${ROUTE_SEGMENT} api route`
   );
-  ctx.logger?.info?.(`[dsh-keep-fit] \u6570\u636E\u6587\u4EF6\uFF1A${dataFile} \xB7 \u52A0\u8F7D\u4E8E ${(/* @__PURE__ */ new Date()).toISOString()}`);
+  ctx.logger?.info?.(`[dsh-keep-fit] \u6570\u636E\u6587\u4EF6\uFF1A${dataFile} \xB7 \u52A0\u8F7D\u4E8E ${nowIso()}`);
 }
 export {
   apply,

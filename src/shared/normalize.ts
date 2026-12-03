@@ -1,5 +1,6 @@
 import { EXERCISE_IDS, EXERCISES, REST_DEFAULT } from './exercises'
 import { safeDateKey } from './date'
+import { nowIso } from './time'
 import type { KeepFitData, Log, Plan, PlanItem, Template } from './types'
 
 /**
@@ -61,7 +62,7 @@ export function normalizeItems(list: unknown): PlanItem[] {
 }
 
 export function normalizeTemplate(raw: any, options: NormalizeOptions = {}): Template {
-  const now = new Date().toISOString()
+  const now = nowIso()
   return {
     id: typeof raw?.id === 'string' && raw.id ? raw.id : newId('tpl'),
     name: text(raw?.name, 60) || '未命名模板',
@@ -73,7 +74,7 @@ export function normalizeTemplate(raw: any, options: NormalizeOptions = {}): Tem
 }
 
 export function normalizePlan(raw: any, options: NormalizeOptions = {}): Plan {
-  const now = new Date().toISOString()
+  const now = nowIso()
   // Host 认 done；Client 侧旧数据可能只有 checkedIn。
   const done = raw?.done === true || (options.client === true && raw?.checkedIn === true)
   return {
@@ -91,7 +92,7 @@ export function normalizePlan(raw: any, options: NormalizeOptions = {}): Plan {
 }
 
 export function normalizeLog(raw: any): Log {
-  const now = new Date().toISOString()
+  const now = nowIso()
   return {
     id: typeof raw?.id === 'string' && raw.id ? raw.id : newId('log'),
     date: safeDateKey(raw?.date),

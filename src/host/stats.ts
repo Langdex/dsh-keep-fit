@@ -33,11 +33,17 @@ function monthStart(key: string): string {
   return `${key.slice(0, 7)}-01`
 }
 
-/** 某条记录里某个项目的当量；没有这个项目返回 0。 */
-function itemEquivalent(item: { exerciseId: string; reps?: number; duration?: number }, exerciseId: string | 'all', unitOf: (id: string) => 'reps' | 'seconds'): number {
+/**
+ * 某条记录里某个项目的当量；没有这个项目返回 0。
+ *
+ * 口径必须和客户端一致（logic.ts 的 planReps）：**单组当量 × 组数**。
+ * 这里曾经漏了乘组数，导致统计页/导出 md 的“训练当量”只有真实值的三分之一左右。
+ */
+function itemEquivalent(item: { exerciseId: string; reps?: number; duration?: number; sets?: number }, exerciseId: string | 'all', unitOf: (id: string) => 'reps' | 'seconds'): number {
   if (exerciseId !== 'all' && item.exerciseId !== exerciseId) return 0
-  if (unitOf(item.exerciseId) === 'seconds') return Math.max(0, Number(item.duration) || 0) / TIMED_UNIT_SECONDS
-  return Math.max(0, Number(item.reps) || 0)
+  const sets = Number(item.sets) || 1
+  const perSet = unitOf(item.exerciseId) === 'seconds' ? Math.max(0, Number(item.duration) || 0) / TIMED_UNIT_SECONDS : Math.max(0, Number(item.reps) || 0)
+  return perSet * sets
 }
 
 export interface BuildStatsOptions {

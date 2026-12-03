@@ -1,3 +1,5 @@
+import { nowDateKey } from './time'
+
 /** 日期工具：客户端用本地时区，服务端统计用 UTC 口径（与旧实现保持一致）。 */
 
 export function pad(n: number): string {
@@ -10,10 +12,10 @@ export function dateKey(ms: number = Date.now()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-/** 合法的 YYYY-MM-DD 原样返回，否则取今天的 UTC 日期 */
+/** 合法的 YYYY-MM-DD 原样返回，否则取今天（UTC+8 日历，别用 UTC 取，否则晚上 8 点后会记成前一天） */
 export function safeDateKey(value: unknown): string {
   const s = String(value ?? '')
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : new Date().toISOString().slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : nowDateKey()
 }
 
 /** 按本地时区平移 n 天，返回本地日期串 */

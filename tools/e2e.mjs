@@ -80,6 +80,18 @@ check('plan.delete', removed.status === 200 && removed.json.ok === true)
 const afterDelete = await request('state')
 check('删除后计划不再存在', !(afterDelete.json.data.plans || []).some((plan) => plan.id === planId))
 
+// 已打卡的计划被删除：它的打卡记录必须一起消失，否则历史/统计里留下点不开的孤儿
+const second = await request('plan.save', { plan: { date, name: `${name} 删除`, note: '临时', items: [{ exerciseId: 'squat', reps: 20, sets: 3, restSeconds: 60, feeling: '正常' }] } })
+const secondId = second.json.plan && second.json.plan.id
+const secondCheck = await request('plan.checkin', { id: secondId })
+check('二次计划打卡', secondCheck.status === 200 && secondCheck.json.ok === true)
+const beforeSecondDelete = await request('state')
+check('二次打卡写入记录', (beforeSecondDelete.json.data.logs || []).some((log) => log.planId === secondId && log.date === date))
+const secondDeleted = await request('plan.delete', { id: secondId })
+check('删除已打卡计划返回 removedLogs=1', secondDeleted.status === 200 && secondDeleted.json.ok === true && secondDeleted.json.removedLogs === 1, String(secondDeleted.json.removedLogs))
+const afterSecondDelete = await request('state')
+check('删除已打卡计划后记录一起消失', !(afterSecondDelete.json.data.logs || []).some((log) => log.planId === secondId))
+
 if (!apiOnly) {
   const source = fs.readFileSync(path.join(root, 'scripts/client.js'), 'utf8')
   let definition = null

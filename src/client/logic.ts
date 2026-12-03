@@ -33,6 +33,23 @@ export function itemSummary(item: PlanItem): string {
   return `${item.reps || 0} 个 × ${item.sets || 1} 组`
 }
 
+export function itemFeeling(item: PlanItem, done: boolean): string {
+  if (done) return `· ${item.feeling || '正常'}`
+  return ''
+}
+
+/**
+ * 列表里一条项目的展示文案：「俯卧撑 12 个 × 3 组」。
+ *
+ * 今日计划 / 计划模板 / 训练历史三个列表都用它——只写感受或只写数字都对不上，
+ * 分散在三处写又一定会慢慢跑偏（历史上就出现过模板只显示「正常」）。
+ * 入参放宽成 { exerciseId, reps?, duration?, sets? }，因为历史记录里的条目
+ * 可能缺字段（旧数据），缺了就按 0 展示，不抛错。
+ */
+export function itemTitle(item: { exerciseId: string; reps?: number; duration?: number; sets?: number }, done: boolean = false): string {
+  return `${exLabel(item.exerciseId)} ${itemSummary(item as PlanItem)} ${itemFeeling(item as PlanItem, done)}`
+}
+
 export function planReps(plan: Plan): number {
   return (plan.items || []).reduce((sum, item) => sum + repsOf(item) * (Number(item.sets) || 1), 0)
 }

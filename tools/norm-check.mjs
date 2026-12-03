@@ -28,7 +28,19 @@ await build({
   logLevel: 'warning',
 })
 
+const timeFile = path.join(outDir, 'time.mjs')
+await build({
+  entryPoints: [path.join(root, 'src/shared/time.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  outfile: timeFile,
+  logLevel: 'warning',
+})
+
 const normalize = await import(`${pathToFileURL(outFile).href}?t=${Date.now()}`)
+const time = await import(`${pathToFileURL(timeFile).href}?t=${Date.now()}`)
 const checks = []
 const check = (label, ok, detail = '') => { checks.push([label, ok]); console.log((ok ? 'ok  ' : 'FAIL') + ' ' + label + (detail ? ' — ' + detail : '')) }
 
@@ -52,8 +64,25 @@ check('normalizeData 保留 logs', logs.logs.length === 1 && logs.logs[0].planNa
 const bad = normalize.normalizeData(null)
 check('空数据退化成空结构', Array.isArray(bad.plans) && bad.plans.length === 0 && Array.isArray(bad.templates))
 
+// —— 时间口径：记录必须是 UTC+8，带偏移量，且能跨旧 UTC 数据换算 ——
+const fixed = Date.UTC(2026, 11, 3, 2, 36, 20) // 2026-12-03T02:36:20Z = 2026-12-03 10:36:20 +08:00
+check('nowIso 用 +08:00', time.isoWithOffset(fixed) === '2026-12-03T10:36:20+08:00', time.isoWithOffset(fixed))
+check('nowIso 可显式要 UTC', time.isoWithOffset(fixed, 0) === '2026-12-03T02:36:20+00:00', time.isoWithOffset(fixed, 0))
+check('formatDateTime 把旧 Z 串换成 +8', time.formatDateTime('2026-12-03T02:36:20.000Z') === '2026-12-03 10:36', time.formatDateTime('2026-12-03T02:36:20.000Z'))
+check('formatDateTime 坏值原样返回', time.formatDateTime('不是时间') === '不是时间')
+check('formatTime 只取时分', time.formatTime('2026-12-03T02:36:20.000Z') === '10:36', time.formatTime('2026-12-03T02:36:20.000Z'))
+check('formatTime 坏值给空串', time.formatTime('不是时间') === '', JSON.stringify(time.formatTime('不是时间')))
+check('nowDateKey 是 +8 日历日', /^\d{4}-\d{2}-\d{2}$/.test(time.nowDateKey()), time.nowDateKey())
+check('nowIso 带真实偏移后缀', /\+08:00$/.test(time.nowIso()), time.nowIso())
+// 归一化后新记录的时间戳不能是 Z 结尾
+const fresh = normalize.normalizeLog({ id: 'l9', date: '2026-12-03', planName: '夜间', items: [] })
+check('归一化写入 +08:00 时间戳', /\+08:00$/.test(fresh.checkinAt), fresh.checkinAt)
+
 const failed = checks.filter(([, ok]) => !ok)
 console.log(failed.length === 0 ? `norm-check: ${checks.length}/${checks.length} 通过` : `norm-check: ${failed.length} 项失败`)
 if (failed.length > 0) process.exitCode = 1
-if (!process.env.KEEP_TMP) fs.rmSync(outFile, { force: true })
+if (!process.env.KEEP_TMP) {
+  fs.rmSync(outFile, { force: true })
+  fs.rmSync(timeFile, { force: true })
+}
 void os

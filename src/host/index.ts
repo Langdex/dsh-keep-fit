@@ -1,8 +1,11 @@
+import { nowIso } from '../shared/time'
 import * as path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { createIconReader, isTrustedLocalRequest, parseJsonBody, readBody, sendJson } from './http'
 import { createRoutes } from './routes'
 import { DATA_FILE, createCapabilities, resourcesDirOf, resolveDataDir, windowsPath } from './storage'
 import { REVEAL_PS1_NAME, moduleDir } from './reveal'
+import { fallbackMeta, readPluginMeta } from './update'
 
 /**
  * dsh-keep-fit · 健身打卡（Host 半）
@@ -40,7 +43,15 @@ export function apply(ctx: any): void {
   const getIcon = createIconReader(resourcesDir)
 
   const store = createCapabilities({ dataFile })
-  const routes = createRoutes({ store, dataDir, dataFile, revealScript })
+  // package.json 就在 index.js 旁边（scripts/ 下），运行时读一遍即可；
+  // 读坏了也不能让插件起不来，退回内置的兜底值。
+  let meta = fallbackMeta()
+  try {
+    meta = readPluginMeta(readFileSync(path.join(here, 'package.json'), 'utf8'))
+  } catch {
+    /* 默认值兜底 */
+  }
+  const routes = createRoutes({ store, dataDir, dataFile, revealScript, meta })
 
   async function handle(rest: string, method: string, body: string, query: Record<string, string>): Promise<Reply> {
     if (rest === 'icon.svg' && method === 'GET') {
@@ -110,5 +121,5 @@ export function apply(ctx: any): void {
   )
 
   // HMR 探针：每次这个模块被（重新）加载都会打一行，用来确认 Host 侧到底有没有拿到新代码。
-  ctx.logger?.info?.(`[dsh-keep-fit] 数据文件：${dataFile} · 加载于 ${new Date().toISOString()}`)
+  ctx.logger?.info?.(`[dsh-keep-fit] 数据文件：${dataFile} · 加载于 ${nowIso()}`)
 }

@@ -8,6 +8,8 @@ import { bindReact } from './react-host'
 import { store, mutate, fetchJson } from './store'
 import { downloadText } from './api'
 import { PANEL_ID, NS } from '@shared/exercises'
+import { HistoryView } from './views/HistoryView'
+import { AboutDialog, PluginHeader } from './components/PluginHeader'
 import { useStyle } from './styles'
 import { PanelView } from './shell'
 import { PanelIcon } from './PanelIcon'
@@ -210,5 +212,5 @@ if (typeof window !== 'undefined') {
   const w = window as any
   w.__keepFitStore = store
   w.__keepFitRefresh = () => store.refresh()
-  w.__keepFitDebug = { mutate, fetchJson, downloadText, PanelView, PanelIcon, PANEL_ID }
+  w.__keepFitDebug = { mutate, fetchJson, downloadText, PanelView, PanelIcon, PANEL_ID, AboutDialog, PluginHeader, HistoryView }
 }

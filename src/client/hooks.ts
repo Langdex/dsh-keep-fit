@@ -47,6 +47,41 @@ export function useRefSafe<T>(initial: T): { current: T } {
   return { current: initial }
 }
 
+/** 提示条自动消失的时长：检查更新、打开文件、清空历史都用同一个数。 */
+export const NOTICE_MS = 5000
+
+/**
+ * 一次性提示：设值后 `NOTICE_MS` 毫秒自动清空。
+ *
+ * 之前每个组件自己 `useState` + `useEffect`，弹出来的话得手动点关闭；
+ * 现在统一走这里——计时器放 ref 里，重渲染不会把倒计时重置。
+ */
+export function useAutoNotice<T>(): [T | null, (next: T | null) => void] {
+  const [value, setValue] = useStateSafe<T | null>(null)
+  const timer = useRefSafe<ReturnType<typeof setTimeout> | null>(null)
+
+  const clear = (): void => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current)
+      timer.current = null
+    }
+  }
+
+  useEffectSafe(() => () => clear(), [])
+
+  const show = (next: T | null): void => {
+    clear()
+    setValue(next)
+    if (next === null) return
+    timer.current = setTimeout(() => {
+      timer.current = null
+      setValue(null)
+    }, NOTICE_MS)
+  }
+
+  return [value, show]
+}
+
 /** 订阅全局数据仓；没有 useSyncExternalStore 时退化成 refresh + 订阅。 */
 export function useStore(): KeepFitStore & StoreView {
   const useSync = useHook('useSyncExternalStore')

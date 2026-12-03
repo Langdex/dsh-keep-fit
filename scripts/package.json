@@ -1,5 +1,5 @@
 {
-  "name": "dsh-keep-fit",
+  "name": "@langdex/dsh-keep-fit",
   "version": "1.0.0",
   "description": "健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。",
   "type": "module",
@@ -24,6 +24,7 @@
   "icon": "./icon.svg",
   "keywords": [
     "dsh",
+    "dsh-plugin",
     "deepseek-harness",
     "plugin",
     "fitness",
@@ -44,9 +45,18 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-layout": "*"
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.0-rc.1 <0.3.0-0"
   },
-  "scripts": {
-    "build": "node build.mjs"
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-client-ui-layout": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Langdex/dsh-keep-fit.git"
   }
 }

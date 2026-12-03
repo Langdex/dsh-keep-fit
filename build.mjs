@@ -23,10 +23,28 @@ const scriptsDir = path.join(root, 'scripts')
 /** 运行时真正需要的文件白名单：多一个不拷，少一个插件就坏。 */
 const STATIC_FILES = ['raise-ps.ps1', 'icon.svg']
 
+/** 当前包名：宿主的模块表按包名建行，注册 id 必须与它一致。 */
+function packageName() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(scriptsDir, 'package.json'), 'utf8')).name || 'dsh-keep-fit'
+  } catch {
+    return 'dsh-keep-fit'
+  }
+}
+
+/** 把占位符换成真实包名——package.json 改了名字，注册 id 自动跟着变。 */
+function clientEntry() {
+  return CLIENT_ENTRY.split('__MODULE_ID__').join(packageName())
+}
+
 /** 客户端入口垫片：只注册工厂，真正的 React 解析推迟到 factory 执行时。 */
 const CLIENT_ENTRY = `
 import { apply, inject, installReact } from './client/index'
 import { PANEL_ID } from '@shared/exercises'
+
+// 宿主按「包名」给每个插件建立模块行（boot manifest 里的 row.id），
+// 所以 __ModuleLoader__.load 的 id 必须等于 package.json 的 name，面板 id 另算。
+const MODULE_ID = '__MODULE_ID__'
 
 const bridge = typeof window !== 'undefined' ? window : globalThis
 
@@ -49,23 +67,25 @@ const plugin = {
 
 const loader = bridge.__ModuleLoader__
 if (loader && typeof loader.load === 'function') {
-  loader.load({
-    id: PANEL_ID,
-    // factory 只在模块被 materialize 时执行：应用外壳已就绪，模块表里已经有 react。
-    factory: (require) => {
-      let react = null
-      try {
-        react = require('react')
-      } catch (error) {
-        console.warn('[dsh-keep-fit] react not in module table, falling back to preview copy:', error && error.message)
-      }
-      if (!react || !react.createElement) react = previewReact()
-      if (!react || !react.createElement) throw new Error('[dsh-keep-fit] cannot resolve react from the client module table')
-      const shared = react.default || react
-      installReact(shared)
-      return plugin
-    },
-  })
+  // 同一个 factory 额外挂一份到面板 id 上：宿主的模块行 id 万一还是旧的
+  // （比如 profile 里 bundles 的名字没跟着改），入口也不会凭空消失。
+  // 两个 id 只会有其中一个真正被 materialize，多注册的那份不会被调用。
+  const register = (id) => loader.load({ id, factory })
+  const factory = (require) => {
+    let react = null
+    try {
+      react = require('react')
+    } catch (error) {
+      console.warn('[dsh-keep-fit] react not in module table, falling back to preview copy:', error && error.message)
+    }
+    if (!react || !react.createElement) react = previewReact()
+    if (!react || !react.createElement) throw new Error('[dsh-keep-fit] cannot resolve react from the client module table')
+    const shared = react.default || react
+    installReact(shared)
+    return plugin
+  }
+  register(MODULE_ID)
+  if (PANEL_ID !== MODULE_ID) register(PANEL_ID)
 } else {
   bridge.__keepFitPlugin = plugin
 }
@@ -74,7 +94,7 @@ if (loader && typeof loader.load === 'function') {
 async function main() {
   const start = Date.now()
   const clientResult = await build({
-    stdin: { contents: CLIENT_ENTRY, resolveDir: path.join(root, 'src'), sourcefile: 'client-entry.ts', loader: 'ts' },
+    stdin: { contents: clientEntry(), resolveDir: path.join(root, 'src'), sourcefile: 'client-entry.ts', loader: 'ts' },
     alias: { react: path.join(root, 'src/client/react-shim.ts') },
     bundle: true,
     format: 'iife',

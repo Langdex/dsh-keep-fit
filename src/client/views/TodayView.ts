@@ -8,8 +8,8 @@ import React from 'react'
 import type { Plan, PlanItem, Template } from '@shared/types'
 import { dateKey } from '@shared/date'
 import { REST_DEFAULT } from '@shared/exercises'
-import { useStateSafe } from '../hooks'
-import { blankItem, itemSummary, planDone, planReps, planSets, uid } from '../logic'
+import { useAutoNotice, useStateSafe } from '../hooks'
+import { blankItem, itemTitle, planDone, planReps, planSets, uid } from '../logic'
 import { Btn, Empty, Field, ItemEditor, Msg } from '../components/basic'
 
 export interface TodayViewProps {
@@ -26,7 +26,8 @@ export function TodayView(props: TodayViewProps) {
   const { data, onSaved, savePlan } = props
   const today = dateKey()
   const [draft, setDraft] = useStateSafe<Plan>(emptyDraft)
-  const [message, setMessage] = useStateSafe<{ tone: 'ok' | 'err'; text: string } | null>(null)
+  // 提示条 5 秒后自动消失（各分页统一，见 hooks.useAutoNotice）
+  const [message, setMessage] = useAutoNotice<{ tone: 'ok' | 'err'; text: string }>()
   const [busy, setBusy] = useStateSafe(false)
 
   const plans = (data.plans || []).filter((plan) => plan.date === today)
@@ -63,6 +64,25 @@ export function TodayView(props: TodayViewProps) {
     plan.items = plan.items.map((item) => ({ ...item, id: item.id || uid('item'), restSeconds: Number((item as any).restSeconds ?? (item as any).rest) || REST_DEFAULT }))
     const result = await call('plan.save', { plan }, `已保存「${name}」`)
     if (result.ok) setDraft(emptyDraft())
+  }
+
+  // 删除计划会连它的打卡记录一起删（Host 侧 plan.delete 同步删 logs），
+  // 所以这里先记住删之前是否已打卡，用来说明“记录也被清掉了 1 条”。
+  const removePlan = async (plan: Plan) => {
+    if (!savePlan) {
+      setMessage({ tone: 'err', text: '数据接口未就绪' })
+      return
+    }
+    const hadLog = planDone(plan)
+    const name = plan.name || '训练'
+    setBusy(true)
+    try {
+      const result = await savePlan('plan.delete', { id: plan.id }, hadLog ? `已删除「${name}」，连它的 1 条打卡记录一起清掉` : '已删除该计划')
+      setMessage({ tone: result.ok ? 'ok' : 'err', text: result.message })
+      if (result.ok && onSaved) onSaved(result)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const useTemplate = (template: Template) => {
@@ -108,10 +128,10 @@ export function TodayView(props: TodayViewProps) {
                     'span',
                     { className: 'kf-row' },
                     React.createElement('span', { className: 'kf-pill' }, planDone(plan) ? '已打卡' : '未打卡'),
-                    React.createElement('span', { className: 'kf-muted' }, `${planReps(plan)} 个当量 · ${planSets(plan)} 组`),
+                    React.createElement('span', { className: 'kf-pill', title: `计时项目（平板支撑）按 10 秒 ≈ 1 个当量折算` }, `${planReps(plan)} 个当量`),
                   ),
                 ),
-                React.createElement('div', { className: 'kf-row' }, (plan.items || []).map((item, index) => React.createElement('span', { key: `${item.id || index}`, className: 'kf-pill' }, `${itemSummary(item)} · ${item.feeling || '正常'}`))),
+                React.createElement('div', { className: 'kf-row' }, (plan.items || []).map((item, index) => React.createElement('span', { key: `${item.id || index}`, className: 'kf-pill', title: `${itemTitle(item, planDone(plan))}` }, itemTitle(item, planDone(plan))))),
                 plan.note ? React.createElement('div', { className: 'kf-muted' }, plan.note) : null,
                 React.createElement(
                   'div',
@@ -120,7 +140,7 @@ export function TodayView(props: TodayViewProps) {
                     ? React.createElement(Btn, { disabled: busy, onClick: () => void call('plan.cancel', { id: plan.id }, '已撤销打卡') }, '撤销打卡')
                     : React.createElement(Btn, { kind: 'primary', disabled: busy, onClick: () => void call('plan.checkin', { id: plan.id }, `已完成「${plan.name || '训练'}」，已打卡`) }, '打卡'),
                   React.createElement(Btn, { onClick: () => setDraft({ ...plan, items: (plan.items || []).map((item) => ({ ...item })) }) }, '编辑'),
-                  React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void call('plan.delete', { id: plan.id }, '已删除该计划（训练记录保留）') }, '删除'),
+                  React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void removePlan(plan) }, '删除'),
                 ),
               ),
             ),

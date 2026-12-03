@@ -1,3 +1,4 @@
+import { formatDateTime } from '../shared/time'
 import { localDateKey } from './stats'
 
 /**
@@ -77,8 +78,9 @@ export function buildExportStats(data: any, scope: string, anchor: string, opts:
     const items = Array.isArray(log.items) && log.items.length ? log.items : plan ? plan.items || [] : []
     const bucket = byDate.get(log.date) ?? { date: log.date, reps: 0, sets: 0 }
     for (const item of items) {
-      const reps = perSet(item, opts.exercises, opts.num)
       const sets = opts.num(item.sets, 0, 100)
+      // 当量 = 单组当量 × 组数（和客户端 planReps 同一口径）；少乘组数会让合计只有零头
+      const reps = perSet(item, opts.exercises, opts.num) * (sets || 1)
       bucket.reps += reps
       bucket.sets += sets
       totalReps += reps
@@ -122,7 +124,7 @@ export function renderMarkdown(result: ExportStats, opts: MarkdownOptions): stri
   const byExercise = result.byExercise === true
   const lines: string[] = []
   lines.push(`# 健身打卡统计（${byExercise ? '按训练项目' : label}）`, '')
-  lines.push(`> 生成时间：${new Date().toISOString().replace('T', ' ').slice(0, 16)}`, '')
+  lines.push(`> 生成时间：${formatDateTime(Date.now())}（UTC+8）`, '')
   lines.push(`- 区间：${result.from} ~ ${result.to}`)
   lines.push(`- 打卡天数：${result.dayCount}`)
   lines.push(`- 训练当量合计：${result.equivalent}`)
@@ -141,7 +143,7 @@ export function renderMarkdown(result: ExportStats, opts: MarkdownOptions): stri
   if (byExercise) {
     lines.push('## 按训练项目', '')
     exerciseTable()
-    lines.push('', '## 每日折算', '')
+    lines.push('')
   }
   lines.push('## 按日明细', '')
   lines.push('| 日期 | 训练当量 | 组数 | 感受 |', '| --- | --- | --- | --- |')

@@ -12,6 +12,7 @@ const file = path.join(root, 'scripts/client.js')
 const source = fs.readFileSync(file, 'utf8')
 
 let definition = null
+const registrations = []
 const consoleLines = []
 const sandbox = {
   console: {
@@ -29,7 +30,7 @@ const sandbox = {
   },
   setTimeout,
   fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, data: { version: 1, templates: [], plans: [], logs: [], exercises: [] } }) }),
-  window: { __ModuleLoader__: { load: (value) => { definition = value } } },
+  window: { __ModuleLoader__: { load: (value) => { registrations.push(value) } } },
 }
 sandbox.window.window = sandbox.window
 sandbox.globalThis = sandbox
@@ -39,7 +40,17 @@ vm.runInContext(source, sandbox, { filename: 'client.js' })
 const checks = []
 const check = (label, ok, detail = '') => { checks.push([label, ok]); console.log((ok ? 'ok  ' : 'FAIL') + ' ' + label + (detail ? ' — ' + detail : '')) }
 
-check('client.js 注册到 __ModuleLoader__', Boolean(definition && definition.id === 'dsh-keep-fit'))
+// 宿主的模块行 id 就是包名（boot manifest 的 row.id），所以断言要读 package.json，
+// 不能写死——改包名时这个自检应该跟着变，而不是逼着代码去迁就旧名字。
+const expectedId = JSON.parse(fs.readFileSync(path.join(root, 'scripts/package.json'), 'utf8')).name
+// 构建产物会同时注册「包名」与「面板 id」两份（防换包名那次重启丢入口），
+// 这里取真正对得上包名的那份继续后面的 factory 检查。
+definition = registrations.find((item) => item && item.id === expectedId) || registrations[0] || null
+check(
+  'client.js 注册到 __ModuleLoader__',
+  Boolean(definition && definition.id === expectedId),
+  registrations.map((item) => String(item && item.id)).join(', '),
+)
 
 const stubReact = {
   Fragment: 'F',

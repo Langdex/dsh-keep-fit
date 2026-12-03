@@ -7,12 +7,10 @@ import React from 'react'
 import type { KeepFitData, Log, StatsScope } from '@shared/types'
 import { dateKey } from '@shared/date'
 import { EXERCISE_MAP, isTimed } from '@shared/exercises'
-import { useStateSafe } from '../hooks'
+import { useAutoNotice, useStateSafe } from '../hooks'
 import { buildStats } from '../stats'
 import { repsOf } from '../logic'
 import { Btn, MiniBars, Msg, Metric } from '../components/basic'
-import { Chart } from '../components/chart'
-import type { ChartRow } from '../components/chart'
 
 export interface StatsViewProps {
   data: KeepFitData
@@ -38,15 +36,16 @@ function filenameOf(scope: StatsScope, dimension: string, from: string, to: stri
 
 export function StatsView(props: StatsViewProps) {
   const { data, fetchJson, downloadText } = props
-  const [scope, setScope] = useStateSafe<StatsScope>('week')
-  const [dimension, setDimension] = useStateSafe<'time' | 'exercise'>('time')
+  const [scope, setScope] = useStateSafe<StatsScope>('day')
+  const [dimension, setDimension] = useStateSafe<'time' | 'exercise'>('exercise')
   const [anchor, setAnchor] = useStateSafe(dateKey())
-  const [message, setMessage] = useStateSafe<{ tone: 'ok' | 'err'; text: string } | null>(null)
+  // 提示条 5 秒后自动消失（各分页统一，见 hooks.useAutoNotice）
+  const [message, setMessage] = useAutoNotice<{ tone: 'ok' | 'err'; text: string }>()
   const [busy, setBusy] = useStateSafe(false)
 
   const stats = buildStats(data, scope, anchor, dimension === 'exercise')
   const exerciseRows = dimension === 'exercise' ? [...(stats.byExercise || stats.exerciseRows)].sort((a, b) => b.equivalent - a.equivalent || b.sets - a.sets) : []
-  const seriesRows: ChartRow[] = stats.series.map((row) => ({ label: row.date.slice(5), value: Number(row.equivalent) || 0, title: `${row.date}：${row.equivalent} 个当量 / ${row.sets} 组` }))
+  const seriesRows: { label: string; value: number; title: string }[] = stats.series.map((row) => ({ label: row.date.slice(5), value: Number(row.equivalent) || 0, title: `${row.date}：${row.equivalent} 个当量 / ${row.sets} 组` }))
 
   const exportMarkdown = async (writeToServer: boolean) => {
     if (!fetchJson || !downloadText) {
@@ -73,26 +72,37 @@ export function StatsView(props: StatsViewProps) {
     'div',
     { className: 'kf-list' },
     React.createElement(Msg, { tone: message ? message.tone : 'ok' }, message ? message.text : ''),
+    // 2×2 网格：左列是两组切换标签，右列是基准日与导出按钮。同一行共享行高，左右自然水平对齐。
     React.createElement(
       'div',
-      { className: 'kf-row kf-row-between' },
+      {
+        className: 'kf-stats-top',
+        // 关键布局也写成内联样式：即使 <head> 里的样式表还是旧的没刷新，两列也不会塌成一条竖排
+        style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: '16px', rowGap: '14px' },
+      },
       React.createElement(
         'div',
         { className: 'kf-tabs' },
         SCOPES.map((option) => React.createElement('button', { key: option.key, type: 'button', className: 'kf-tab', 'data-active': String(scope === option.key), onClick: () => setScope(option.key) }, option.label)),
       ),
       React.createElement(
-        'span',
-        { className: 'kf-anchor' },
+        'div',
+        { className: 'kf-anchor kf-anchor-end' },
         React.createElement('span', { className: 'kf-muted' }, '统计基准日'),
         React.createElement('input', { className: 'kf-input', type: 'date', value: anchor, style: { width: '150px' }, onChange: (event: any) => setAnchor(event.target.value || dateKey()) }),
         React.createElement(Btn, { onClick: () => setAnchor(dateKey()) }, '回到今天'),
       ),
-    ),
-    React.createElement(
-      'div',
-      { className: 'kf-tabs' },
-      DIMENSIONS.map((option) => React.createElement('button', { key: option.key, type: 'button', className: 'kf-tab', 'data-active': String(dimension === option.key), onClick: () => setDimension(option.key) }, option.label)),
+      React.createElement(
+        'div',
+        { className: 'kf-tabs' },
+        DIMENSIONS.map((option) => React.createElement('button', { key: option.key, type: 'button', className: 'kf-tab', 'data-active': String(dimension === option.key), onClick: () => setDimension(option.key) }, option.label)),
+      ),
+      React.createElement(
+        'div',
+        { className: 'kf-anchor kf-anchor-end' },
+        React.createElement(Btn, { kind: 'primary', disabled: busy, title: '导出 Markdown 报告，可以直接贴进笔记或聊天', onClick: () => void exportMarkdown(false) }, '导出 Markdown'),
+        React.createElement(Btn, { disabled: busy, title: '导出并保存到数据目录的 reports 文件夹', onClick: () => void exportMarkdown(true) }, '导出并保存到数据目录'),
+      ),
     ),
     React.createElement(
       'div',
@@ -106,8 +116,12 @@ export function StatsView(props: StatsViewProps) {
       React.createElement(Metric, { label: '总组数', value: stats.sets }),
       React.createElement(Metric, { label: '训练项目', value: stats.exerciseRows.length, unit: '项' }),
     ),
+    // 只有横向条形图一种：竖图在按月 30 天时既挤又点不到具体某天
     dimension === 'time'
-      ? React.createElement('div', { className: 'kf-card' }, React.createElement(Chart, { kind: 'bar', series: seriesRows, title: '每日当量' }))
+      ? React.createElement('div', { className: 'kf-card' }, React.createElement(MiniBars, {
+          label: '每日当量',
+          series: seriesRows.map((row) => ({ label: row.label, value: row.value, title: row.title })),
+        }))
       : React.createElement(
           'div',
           { className: 'kf-card' },
@@ -118,17 +132,6 @@ export function StatsView(props: StatsViewProps) {
                 series: exerciseRows.map((row) => ({ label: row.label, value: Math.round(row.equivalent), title: `${row.label}：${Math.round(row.equivalent)} 个当量 / ${row.sets} 组 / ${row.times} 次` })),
               }),
         ),
-    React.createElement(
-      'div',
-      { className: 'kf-card' },
-      React.createElement('div', { className: 'kf-row kf-row-between' }, React.createElement('b', null, '导出'), React.createElement('span', { className: 'kf-muted' }, 'Markdown 报告可以贴进笔记或聊天')),
-      React.createElement(
-        'div',
-        { className: 'kf-row' },
-        React.createElement(Btn, { kind: 'primary', disabled: busy, onClick: () => void exportMarkdown(false) }, '导出 Markdown'),
-        React.createElement(Btn, { disabled: busy, onClick: () => void exportMarkdown(true) }, '导出并保存到数据目录'),
-      ),
-    ),
     dimension === 'exercise'
       ? React.createElement(
           'table',

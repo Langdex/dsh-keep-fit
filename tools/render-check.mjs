@@ -70,7 +70,13 @@ const sandbox = {
   },
   fetch: async () => ({ ok: true, status: 200, json: async () => state }),
   __keepFitReact: React,
-  window: { __ModuleLoader__: { load: (value) => { definition = value } } },
+  window: {
+    __ModuleLoader__: { load: (value) => { definition = value } },
+    // 记下挂到 window 上的监听器：Esc 关闭这类行为只能真的派发事件才验得出来
+    __listeners: [],
+    addEventListener(type, handler) { this.__listeners.push({ type, handler }) },
+    removeEventListener(type, handler) { this.__listeners = this.__listeners.filter((item) => item.type !== type || item.handler !== handler) },
+  },
 }
 sandbox.window.window = sandbox.window
 sandbox.window.__keepFitReact = React
@@ -143,6 +149,105 @@ try {
 check('today plan shown', rendered.includes('今日 A') || rendered.includes('今日 B'))
 check('checkin state shown', rendered.includes('已打卡') && rendered.includes('未打卡'))
 check('four tabs present', ['今日计划', '计划模板', '统计', '历史'].every((label) => rendered.includes(label)))
+
+// 列表里的项目徽标统一成「项目 个数 × 组数」：今日计划的平板支撑按秒、俯卧撑按个，
+// 模板/历史走同一个 itemTitle，三处文案不该再各写一套（曾经模板只剩「正常」两个字）
+check('today pills show 项目 个数 × 组数', rendered.includes('俯卧撑 15 个 × 4 组') && rendered.includes('平板支撑 60 秒 × 3 组'), rendered.match(/\u62BC\u5367\u6491[^ ]*/)?.[0] || '')
+check(
+  'three lists share itemTitle',
+  ['TemplatesView', 'TodayView', 'HistoryView'].every((name) => {
+    const start = source.indexOf('function ' + name)
+    const body = source.slice(start, start + 20000)
+    return body.includes('itemTitle(') || body.includes('logItems(')
+  }),
+)
+
+// 历史列表项：左边「计划日期 + 计划名称」，右边只留打卡时分
+// （以前右边是 `日期 · 日期 时间`，日期重复了两遍）
+const historyViewForRow = sandbox.window.__keepFitDebug && sandbox.window.__keepFitDebug.HistoryView
+if (typeof historyViewForRow === 'function') {
+  cursor = 0
+  hookStore.length = 0
+  const rowTree = historyViewForRow({
+    data: {
+      logs: [{ id: 'l1', planId: 'p1', planName: '每日训练 A', date: '2026-12-03', items: [], checkinAt: '2026-12-03T13:43:00+08:00' }],
+    },
+    onChanged: () => undefined,
+    mutate: async () => ({ ok: true, message: '' }),
+    fetchJson: async () => ({ launched: true, path: '' }),
+  })
+  const row = walk(rowTree, []).join(' ').replace(/\s+/g, ' ').trim()
+  check('history row 左侧是日期 + 名称', row.includes('2026-12-03 每日训练 A'), row.slice(0, 120))
+  check('history row 右侧是「打卡时间 HH:mm」', row.includes('打卡时间 13:43') && !row.includes('2026-12-03 · 2026-12-03'), row.slice(0, 120))
+} else {
+  check('history row 左侧是日期 + 名称', false, '__keepFitDebug.HistoryView is missing')
+}
+
+// 顶部信息条与「关于」：包名/仓库/许可必须真的渲染出来（读的是 plugin.info）
+const debug = sandbox.window.__keepFitDebug
+const aboutDialog = debug && debug.AboutDialog
+if (typeof aboutDialog === 'function') {
+  cursor = 0
+  hookStore.length = 0
+  const meta = { name: '@langdex/dsh-keep-fit', version: '1.2.3', description: '健身打卡', license: 'MIT', repository: 'Langdex/dsh-keep-fit' }
+  const node = aboutDialog({ meta, title: '健身打卡', icon: null, onClose: () => {} })
+  const text = walk(node, []).join(' ').replace(/\s+/g, ' ')
+  check('about 显示包名', text.includes('@langdex/dsh-keep-fit'), text.slice(0, 120))
+  check('about 显示仓库与许可', text.includes('Langdex/dsh-keep-fit') && text.includes('MIT'))
+
+  // Esc 关闭：真派发一次 keydown，看 onClose 有没有被叫到
+  let closed = 0
+  cursor = 0
+  hookStore.length = 0
+  sandbox.window.__listeners = []
+  aboutDialog({ meta, title: '健身打卡', icon: null, onClose: () => { closed += 1 } })
+  const keyHandlers = sandbox.window.__listeners.filter((item) => item.type === 'keydown')
+  check('about 挂上了 keydown 监听', keyHandlers.length > 0, `${sandbox.window.__listeners.length} 个监听器`)
+  keyHandlers.forEach((item) => item.handler({ key: 'Escape', preventDefault() {} }))
+  check('about 按 Esc 会关闭', closed > 0, `onClose 调用 ${closed} 次`)
+  // 别的键不能被当成关闭
+  closed = 0
+  keyHandlers.forEach((item) => item.handler({ key: 'a', preventDefault() {} }))
+  check('about 按其它键不关闭', closed === 0)
+} else {
+  check('about 显示包名', false, '__keepFitDebug.AboutDialog is missing')
+}
+
+// 顶部信息条：名称/版本/包名/两个操作必须在产物里（meta 由宿主 plugin.info 提供，
+// 假 React 里 useEffect 不会真的跑，所以这里只断言结构存在，不依赖异步取数）
+check(
+  '顶部信息条结构完整',
+  ['kf-headline', 'kf-title', 'kf-badge', 'kf-pkg', 'kf-iconbtn', '\\u68C0\\u67E5\\u66F4\\u65B0'].every((token) => source.includes(token)),
+)
+
+// 横向条形图：track/fill 都是 span，inline 元素上的 width/height 会被忽略，
+// 曾经因此「柱子全空、只剩一条灰槽」。这里守住 display:block。
+check(
+  '横向条形图的填充块是 block',
+  /\.kf-bar-fill \{[^}]*display: block/.test(source) && /\.kf-bar-track \{[^}]*display: block/.test(source),
+)
+
+// 统计页只保留横向条形图：竖图已删（按月 30 天不好读），列表要有滚动区
+check('统计页没有竖向柱图容器', !/\.kf-bars \{/.test(source) && !source.includes('kf-bars'))
+check('横向列表有滚动区', /\.kf-bar-scroll \{[^}]*overflow-y: auto/.test(source) && source.includes('kf-bar-scroll'))
+// 导出按钮在页头：与基准日同一张 2×2 网格里，右列上边是基准日、下边是导出按钮
+const topAt = source.lastIndexOf('kf-stats-top')
+const topBlock = topAt < 0 ? '' : source.slice(topAt, topAt + 2600)
+check(
+  '统计页导出按钮在右上角',
+  topAt >= 0 && topBlock.includes('exportMarkdown') && topBlock.includes('dateKey') && topBlock.includes('kf-anchor-end'),
+  '表头网格里应同时有基准日和两个导出按钮，并靠右排列',
+)
+check('表头网格样式已进样式表', /\.kf-stats-top \{[^}]*display: grid/.test(source) && /\.kf-anchor-end \{[^}]*justify-content: flex-end/.test(source))
+check('表头的两列布局有内联兜底', topBlock.includes('gridTemplateColumns: "minmax(0, 1fr) auto"'), '就算样式表没刷新，也不能塌成竖排')
+// 样式注入必须每次覆盖：旧版是「有 style 标签就 return」，热更后 JS 新、CSS 旧，网格失效
+check('样式注入每次覆盖旧标签', source.includes('existing.textContent !== CSS'))
+// 第一行左右各一条分割线：格子按内容宽度收缩，线只画在自己那段内容下面
+check('表头第一行两侧各有分割线', /\.kf-stats-top > :nth-child\(-n \+ 2\) \{[^}]*border-bottom/.test(source), '左右两条线要分别落在标签与基准日下方')
+check('表头格子按内容宽度对齐', /\.kf-stats-top > :nth-child\(even\) \{ justify-self: end; \}/.test(source))
+// 曾经栽在这里：.kf-stats-top .kf-tabs 的 border-bottom: 0 与 nth-child 规则同权重且更靠后，把左侧分割线整条吃掉
+check('没有同权重覆盖分割线的规则', !/\.kf-stats-top \.kf-tabs \{[^}]*border-bottom/.test(source), '左列本身就是 .kf-tabs，不要再给它写 border-bottom: 0')
+check('标签按钮不被容器拉伸', /\.kf-tabs \{[^}]*align-items: center/.test(source), '容器比按钮高时默认 stretch 会把第一行按钮撑高')
 
 // 侧栏图标：必须是 16/18 的 svg，且文件名对齐取决于宽度
 const icon = registered.find((entry) => entry.option.name === 'sidebar.panellist')

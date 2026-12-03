@@ -4,8 +4,8 @@
 import React from 'react'
 import type { Plan, PlanItem, Template } from '@shared/types'
 import { REST_DEFAULT } from '@shared/exercises'
-import { useStateSafe } from '../hooks'
-import { blankItem, planReps, planSets, uid } from '../logic'
+import { useAutoNotice, useStateSafe } from '../hooks'
+import { blankItem, itemTitle, planReps, planSets, uid } from '../logic'
 import { Btn, Empty, Field, ItemEditor, Msg } from '../components/basic'
 
 export interface TemplatesViewProps {
@@ -20,7 +20,8 @@ function emptyTemplate(): Template {
 export function TemplatesView(props: TemplatesViewProps) {
   const { data, saveTemplate } = props
   const [draft, setDraft] = useStateSafe<Template>(emptyTemplate)
-  const [message, setMessage] = useStateSafe<{ tone: 'ok' | 'err'; text: string } | null>(null)
+  // 提示条 5 秒后自动消失（各分页统一，见 hooks.useAutoNotice）
+  const [message, setMessage] = useAutoNotice<{ tone: 'ok' | 'err'; text: string }>()
   const [busy, setBusy] = useStateSafe(false)
   const templates = data.templates || []
 
@@ -78,9 +79,9 @@ export function TemplatesView(props: TemplatesViewProps) {
                   'div',
                   { className: 'kf-row kf-row-between' },
                   React.createElement('b', null, template.name),
-                  React.createElement('span', { className: 'kf-muted' }, `${(template.items || []).length} 个项目 · ${planReps(template as unknown as Plan)} 个当量 · ${planSets(template as unknown as Plan)} 组`),
+                  React.createElement('span', { className: 'kf-pill', title: `计时项目（平板支撑）按 10 秒 ≈ 1 个当量折算` }, `${planReps(template as unknown as Plan)} 个当量`),
                 ),
-                React.createElement('div', { className: 'kf-row' }, (template.items || []).map((item, index) => React.createElement('span', { key: `${item.id || index}`, className: 'kf-pill' }, `${item.feeling || '正常'}`))),
+                React.createElement('div', { className: 'kf-row' }, (template.items || []).map((item, index) => React.createElement('span', { key: `${item.id || index}`, className: 'kf-pill' }, itemTitle(item)))),
                 React.createElement(
                   'div',
                   { className: 'kf-row' },

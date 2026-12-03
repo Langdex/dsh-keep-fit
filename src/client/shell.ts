@@ -6,12 +6,14 @@
  */
 import React from 'react'
 import { dateKey } from '@shared/date'
-import { useStore, useStateSafe, useEffectSafe } from './hooks'
+import { useAutoNotice, useStore, useStateSafe, useEffectSafe } from './hooks'
 import { TodayView } from './views/TodayView'
 import { TemplatesView } from './views/TemplatesView'
 import { StatsView } from './views/StatsView'
 import { HistoryView } from './views/HistoryView'
 import { Msg } from './components/basic'
+import { PluginHeader } from './components/PluginHeader'
+import { DumbbellIcon } from './PanelIcon'
 
 const TABS = [
   { key: 'today', label: '今日计划' },
@@ -36,6 +38,13 @@ export function PanelView(props: PanelViewProps) {
     // 只在首次挂载时拉一次；之后的刷新由写操作驱动。
   }, [])
 
+  // 数据仓的错误也按统一口径 5 秒后消失：真正的「还没加载出来」由 body 里的空态兜着，
+  // 顶部这条只是“刚刚失败过”的临时提示，不该一直挂着占位置。
+  const [errorNotice, setErrorNotice] = useAutoNotice<string>()
+  useEffectSafe(() => {
+    if (store.error) setErrorNotice(store.error)
+  }, [store.error])
+
   const body = !store.loaded
     ? React.createElement('div', { className: 'kf-empty' }, store.error ? `加载失败：${store.error}` : '正在加载数据…')
     : tab === 'templates'
@@ -49,13 +58,13 @@ export function PanelView(props: PanelViewProps) {
   return React.createElement(
     'div',
     { className: 'kf-root' },
-    React.createElement(
-      'div',
-      { className: 'kf-head' },
-      React.createElement('h2', { className: 'kf-title' }, heading),
-      React.createElement('span', { className: 'kf-sub' }, `${dateKey()} · 记录今天的训练，打卡后进历史与统计`),
-    ),
-    store.error && store.loaded ? React.createElement(Msg, { tone: 'err' }, store.error) : null,
+    React.createElement(PluginHeader, {
+      icon: React.createElement(DumbbellIcon, { size: 18 }),
+      title: heading,
+      subtitle: `${dateKey()} · 记录今天的训练，打卡后进历史与统计`,
+      fetchJson: store.fetchJson || props.fetchJson,
+    }),
+    errorNotice ? React.createElement(Msg, { tone: 'err' }, errorNotice) : null,
     React.createElement(
       'div',
       { className: 'kf-tabs' },
