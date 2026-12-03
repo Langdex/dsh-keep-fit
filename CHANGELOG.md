@@ -3,6 +3,19 @@
 本文件记录 dsh-keep-fit（DSH 插件 ID：`@langdex/dsh-keep-fit`）的版本变更。
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)；首个公开版本为 `v1.0.0`。
 
+## [1.0.1] - 2026-12-03
+
+### 变更
+
+- 仓库根补齐 bundle 清单（`package.json` 的 `dsh.bundle` 与 `cordis.patch.yml`），插件市场可以识别本仓库，也支持直接从源码安装。
+- 新增插件市场素材：`assets/icon-180.png`（180×180 PNG 图标）与 `screenshots.json`（4 张界面截图清单）。
+- README 增加界面预览；npm 页面正文（`scripts/README.md`）改用 GitHub raw 截图地址。
+- 构建产物统一 CRLF，避免每次构建产生几千行「只差换行符」的假 diff。
+
+### 修复
+
+- `@deepseek-ai/dsh-client-ui-layout` 的 peer 范围改为显式的 0.2.x 分支：semver 默认不放行预发布版本，原来的 `>=0.2.0-rc.1 <0.3.0-0` 匹配不到 `0.2.2-rc.5`，安装时会报 ERESOLVE。
+
 ## [1.0.0] - 2026-12-03
 
 首个公开版本，并入此前开发分支的全部功能与修复。

@@ -49,15 +49,22 @@ DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周
 ```
 dsh-keep-fit/
 ├─ src/               ← 唯一源码目录，改代码只改这里
-├─ scripts/           ← 构建产物（插件运行时读这里，不要手改）
+├─ scripts/           ← 构建产物 + npm 发布清单（插件运行时读这里，不要手改）
+├─ assets/
+│   ├─ icon-180.png    ← 插件市场图标（PNG，180×180）
+│   └─ screenshots/    ← README 与插件市场用的界面截图
 ├─ tools/             ← 自检脚本 + 一个辅助 PS 脚本
 ├─ build.mjs          ← 构建脚本（esbuild 打包）
 ├─ build.bat          ← Windows 一键构建（双击即可）
+├─ cordis.patch.yml   ← 仓库根的 bundle 补丁（插件市场按仓库根清单识别）
+├─ screenshots.json   ← 插件市场界面截图清单
 ├─ tsconfig.json      ← 类型检查配置
-├─ package.json       ← 开发依赖（esbuild / typescript）
+├─ package.json       ← 仓库根清单：开发依赖 + dsh.bundle + 指向 scripts/ 的入口
 ├─ README.md
 └─ LICENSE            ← MIT
 ```
+
+> 为什么有两个 `package.json`：`package.json`（根）让仓库本身能被识别成一个 bundle（插件市场校验、源码安装都看它），`scripts/package.json` 是真正发到 npm 的清单。两者包名一致，发布只在 `scripts/` 里执行。
 
 ### `src/` 源码结构
 
@@ -161,6 +168,22 @@ npm run build          :: 构建到 scripts\
 构建完成后，**重启 DeepSeek 客户端**即可生效，不需要重新安装插件。
 
 ---
+
+### 发布到 npm
+
+构建产物和 npm 清单都在 `scripts/`，所以发布只在那个目录里执行：
+
+```bash
+cd scripts
+npm publish          # 版本号在 scripts/package.json 里改
+```
+
+注意几点：
+
+- 账号开了 2FA 时，CI/命令行发布要用带 **Bypass two-factor authentication** 的 Automation token，普通 2FA 会报 `EOTP`。
+- 新版 npm 会先走 *staged* 流程（先出现 `0.0.0-stage` 占位版本），之后才变成正式版本；同版本重发会报 `409 Cannot publish over previously staged version`。
+- 发布后 `scripts/README.md` 会成为 npm 页面正文，里面的截图用 GitHub raw 绝对地址（npm 页面没有仓库目录结构）。
+- `@deepseek-ai/dsh-client-ui-layout` 是可选 peer，范围写成显式的 0.2.x 分支，因为 semver 默认不放行预发布版本。
 
 ## 三、开发约定
 

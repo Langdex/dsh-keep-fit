@@ -123,9 +123,12 @@ async function main() {
   })
 
   fs.mkdirSync(scriptsDir, { recursive: true })
+  // 产物统一 CRLF：仓库里的 scripts/*.js 一直是 CRLF，esbuild 输出是 LF，
+  // 不做这层归一化的话每次构建都会产生几千行「只差换行符」的假 diff。
   const write = (file, content) => {
-    fs.writeFileSync(file, content, 'utf8')
-    return content.length
+    const text = content.includes('\r\n') ? content : content.replace(/\n/g, '\r\n')
+    fs.writeFileSync(file, text, 'utf8')
+    return text.length
   }
   const clientSize = write(path.join(scriptsDir, 'client.js'), clientResult.outputFiles[0].text)
   const hostSize = write(path.join(scriptsDir, 'index.js'), hostResult.outputFiles[0].text)

@@ -1,8 +1,8 @@
 {
-  "name": "dsh-keep-fit-workspace",
+  "name": "@langdex/dsh-keep-fit",
   "private": true,
   "type": "module",
-  "description": "dsh-keep-fit 插件的开发工作区：TS 源码在 src/，构建产物输出到 scripts/。",
+  "description": "健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
@@ -12,5 +12,40 @@
     "esbuild": "0.25.12",
     "typescript": "5.9.3"
   },
-  "version": "1.0.0"
+  "version": "1.0.1",
+  "main": "./scripts/index.js",
+  "icon": "./scripts/icon.svg",
+  "exports": {
+    ".": "./scripts/index.js",
+    "./client": "./scripts/client.js",
+    "./locale/*.json": "./scripts/locale/*.json",
+    "./icon": "./scripts/icon.svg",
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "plugin",
+    "fitness",
+    "workout",
+    "dsh-keep-fit"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Langdex/dsh-keep-fit.git"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
 }

@@ -1,0 +1,6 @@
+# dsh-keep-fit 的挂载补丁：只插入一行业务插件，数据读写都在这行里完成。
+# - name：宿主 import() 用的模块标识符，必须与 package.json 的 name 一致（@ 开头要加引号）
+# - id  ：cordis 配置树里的键，保持稳定，改包名时不用动
+- insert:
+    - id: dsh-keep-fit
+      name: '@langdex/dsh-keep-fit'
