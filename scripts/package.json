@@ -1,6 +1,6 @@
 {
   "name": "@langdex/dsh-keep-fit",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。",
   "type": "module",
   "main": "./index.js",

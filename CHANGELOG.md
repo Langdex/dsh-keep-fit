@@ -5,6 +5,15 @@
 
 ## [未发布]
 
+## [1.1.1] - 2026-12-04
+
+### 变更
+
+- 发版改由 GitHub Actions 完成：推送 `v*` 标签后自动完成 类型检查 → 构建 → 产物同步校验 → 发版体检 → 发布到 npm，本地不再执行 `npm publish`。
+- 发布凭据改用 npm 的 Trusted Publishing（OIDC），仓库和 Secrets 里都不保存 npm token；产物带 provenance 证明，npm 包页面显示「Built and signed on GitHub Actions」。
+- `tools/release-check.mjs` 在 CI 环境下（存在 `GITHUB_REF_NAME`）额外校验 tag 与 `package.json` 版本号一致，避免版本号与 tag 打岔。
+- `docs/RELEASE.md` 新增第 7 节，记录自动发布的一次性配置、失败处理与本地手动回退流程。
+
 ## [1.1.0] - 2026-12-04
 
 ### 新增

@@ -165,20 +165,35 @@ if (strict) {
   note('CHANGELOG 还没有 ' + publishJson.version + ' 的条目（发版时补）')
 }
 
+// 在 GitHub Actions 里跑时，触发本次运行的就是那个 tag：用它能挡住
+// 「版本号写成 1.2.0、tag 却打成 v1.2.1」这种只有推上去才发现的错误。
+const refName = process.env.GITHUB_REF_NAME || ''
+if (strict && /^v\d/.test(refName)) {
+  check('tag 与版本号一致', refName === 'v' + publishJson.version, refName + ' vs v' + publishJson.version)
+}
+
 let tagExists = false
 let tagChecked = false
+let tagOnHead = false
 try {
   execFileSync('git', ['rev-parse', '--git-dir'], { cwd: root, stdio: 'ignore' })
   tagChecked = true
-  execFileSync('git', ['rev-parse', '-q', '--verify', 'refs/tags/v' + publishJson.version], {
-    cwd: root,
-    stdio: 'ignore',
-  })
+  const tagCommit = execFileSync(
+    'git',
+    ['rev-parse', '-q', '--verify', 'refs/tags/v' + publishJson.version + '^{}'],
+    { cwd: root, encoding: 'utf8' },
+  ).trim()
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
   tagExists = true
+  tagOnHead = tagCommit === head
 } catch {
   tagExists = false
 }
-if (strict) {
+// 发版之后再跑严格模式，tag 当然已经存在——只要它正指着 HEAD，就说明这是「刚发完」，
+// 不是「版本号撞车」，不该报失败。
+if (strict && tagExists && tagOnHead) {
+  note('tag v' + publishJson.version + ' 已打好并指向当前提交（本次刚发布）')
+} else if (strict) {
   check('tag v' + publishJson.version + ' 尚未占用', tagChecked && !tagExists, tagExists ? '已存在' : '可打')
 } else if (tagExists) {
   note('tag v' + publishJson.version + ' 已存在（说明这个版本已经发过）')
