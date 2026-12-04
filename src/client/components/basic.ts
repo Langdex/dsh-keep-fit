@@ -5,6 +5,7 @@ import React from 'react'
 import type { PlanItem } from '@shared/types'
 import { EXERCISES, FEELINGS, isTimed } from '@shared/exercises'
 import { exLabel, itemSummary, repsOf } from '../logic'
+import { t, tText } from '../i18n'
 
 export function Msg({ tone = 'ok', children }: { tone?: 'ok' | 'err' | 'info'; children?: React.ReactNode }) {
   if (!children) return null
@@ -38,7 +39,7 @@ export function ExerciseSelect({ value, onChange }: { value: string; onChange?: 
   return React.createElement(
     'select',
     { className: 'kf-select', value, onChange: (event: any) => onChange && onChange(event.target.value) },
-    EXERCISES.map((exercise) => React.createElement('option', { key: exercise.id, value: exercise.id }, exercise.label)),
+    EXERCISES.map((exercise) => React.createElement('option', { key: exercise.id, value: exercise.id }, tText(exercise.label))),
   )
 }
 
@@ -47,7 +48,8 @@ export function FeelingSelect({ value, onChange }: { value: string; onChange?: (
   return React.createElement(
     'select',
     { className: 'kf-select', value, onChange: (event: any) => onChange && onChange(event.target.value) },
-    options.map((feeling) => React.createElement('option', { key: feeling, value: feeling }, feeling)),
+    // option 的 value 仍是中文原值（存盘口径不变），只翻显示文字。
+    options.map((feeling) => React.createElement('option', { key: feeling, value: feeling }, tText(feeling))),
   )
 }
 
@@ -65,23 +67,29 @@ export function ItemEditor(props: { item: PlanItem; onChange?: (next: PlanItem) 
   return React.createElement(
     'div',
     { className: 'kf-item' },
-    React.createElement(Field, { label: '项目' }, React.createElement(ExerciseSelect, { value: item.exerciseId, onChange: (exerciseId: string) => patch({ exerciseId }) })),
+    React.createElement(Field, { label: t('项目') }, React.createElement(ExerciseSelect, { value: item.exerciseId, onChange: (exerciseId: string) => patch({ exerciseId }) })),
     isTimed(item.exerciseId)
-      ? React.createElement(Field, { label: '持续时间（秒）' }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 5, value: item.duration ?? 60, onChange: (event: any) => patch({ duration: Number(event.target.value) }) }))
-      : React.createElement(Field, { label: '次数（个）' }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 1, value: item.reps ?? 12, onChange: (event: any) => patch({ reps: Number(event.target.value) }) })),
-    React.createElement(Field, { label: '组数' }, React.createElement('input', { className: 'kf-input', type: 'number', min: 1, step: 1, value: item.sets ?? 3, onChange: (event: any) => patch({ sets: Number(event.target.value) }) })),
-    React.createElement(Field, { label: '休息（秒）' }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 15, value: rest, onChange: (event: any) => patch({ restSeconds: Number(event.target.value), rest: Number(event.target.value) }) })),
-    React.createElement(Field, { label: '训练感受' }, React.createElement(FeelingSelect, { value: item.feeling || '正常', onChange: (feeling: string) => patch({ feeling }) })),
-    React.createElement(Field, { label: ' ' }, React.createElement(Btn, { kind: 'danger', onClick: onRemove, title: '删除这一项' }, '删除')),
+      ? React.createElement(Field, { label: t('持续时间（秒）') }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 5, value: item.duration ?? 60, onChange: (event: any) => patch({ duration: Number(event.target.value) }) }))
+      : React.createElement(Field, { label: t('次数（个）') }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 1, value: item.reps ?? 12, onChange: (event: any) => patch({ reps: Number(event.target.value) }) })),
+    React.createElement(Field, { label: t('组数') }, React.createElement('input', { className: 'kf-input', type: 'number', min: 1, step: 1, value: item.sets ?? 3, onChange: (event: any) => patch({ sets: Number(event.target.value) }) })),
+    React.createElement(Field, { label: t('休息（秒）') }, React.createElement('input', { className: 'kf-input', type: 'number', min: 0, step: 15, value: rest, onChange: (event: any) => patch({ restSeconds: Number(event.target.value), rest: Number(event.target.value) }) })),
+    React.createElement(Field, { label: t('训练感受') }, React.createElement(FeelingSelect, { value: item.feeling || '正常', onChange: (feeling: string) => patch({ feeling }) })),
+    React.createElement(Field, { label: ' ' }, React.createElement(Btn, { kind: 'danger', onClick: onRemove, title: t('删除这一项') }, t('删除'))),
   )
 }
 
 /** 一条计划的项目摘要行（只读）。 */
 export function ItemLine({ item }: { item: PlanItem }) {
+  const rest = Number((item as any).restSeconds ?? (item as any).rest) || 0
   return React.createElement(
     'span',
-    { className: 'kf-pill', title: `约 ${repsOf(item)} 个当量` },
-    `${exLabel(item.exerciseId)} ${itemSummary(item)} · 休息 ${Number((item as any).restSeconds ?? (item as any).rest) || 0}s · ${item.feeling || '正常'}`,
+    { className: 'kf-pill', title: t('约 {n} 个当量', { n: repsOf(item) }) },
+    t('{name} {summary} · 休息 {sec}s · {feeling}', {
+      name: exLabel(item.exerciseId),
+      summary: itemSummary(item),
+      sec: rest,
+      feeling: tText(item.feeling || t('正常')),
+    }),
   )
 }
 

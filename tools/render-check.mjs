@@ -149,6 +149,48 @@ try {
 check('today plan shown', rendered.includes('今日 A') || rendered.includes('今日 B'))
 check('checkin state shown', rendered.includes('已打卡') && rendered.includes('未打卡'))
 check('four tabs present', ['今日计划', '计划模板', '统计', '历史'].every((label) => rendered.includes(label)))
+// 切到英文再渲染一次：语言设置存在数据文件里，refresh() 会在 setState 前改模块级语言，
+// 所以不需要刷新页面就该整屏换语言（这是「手动切换立即生效」的验收点）。
+state.data.settings = { locale: 'en' }
+try { await sandbox.window.__keepFitStore.refresh() } catch (error) { check('en refresh', false, String(error && error.message)) }
+await flush()
+await flush()
+cursor = 0
+hookStore.length = 0
+let renderedEn = ''
+try {
+  renderedEn = walk(React.createElement(main.component, {}), []).join(' ').replace(/\s+/g, ' ').trim()
+} catch (error) {
+  check('en panel renders', false, String(error && error.stack || error))
+}
+check('切到英文后标题变成 Keep Fit', renderedEn.includes('Keep Fit'), renderedEn.slice(0, 120))
+check('切到英文后四个分页都是英文', ['Today', 'Templates', 'Stats', 'History'].every((label) => renderedEn.includes(label)))
+check('切到英文后不再出现中文分页名', !['今日计划', '计划模板'].some((label) => renderedEn.includes(label)))
+check('英文界面里训练项目也翻译了', renderedEn.includes('Push-up') || renderedEn.includes('Plank'), renderedEn.match(/(Push-up|Plank)/g)?.join(',') || '')
+check('切换按钮在英文界面显示中文', renderedEn.includes('中文'))
+// 「关于」里的描述来自 package.json（数据），也要过 tText 才会翻
+const debugEn = sandbox.window.__keepFitDebug
+if (debugEn && typeof debugEn.AboutDialog === 'function') {
+  cursor = 0
+  hookStore.length = 0
+  const metaEn = {
+    name: '@langdex/dsh-keep-fit',
+    version: '1.2.3',
+    description: '健身打卡：每日训练计划、模板复用、日/周/月与训练项目统计，支持导出 Markdown。',
+    license: 'MIT',
+    repository: 'Langdex/dsh-keep-fit',
+  }
+  const aboutEn = walk(debugEn.AboutDialog({ meta: metaEn, title: 'Keep Fit', icon: null, onClose: () => {} }), []).join(' ').replace(/\s+/g, ' ')
+  check('英文界面里「关于」的描述也翻译了', aboutEn.includes('Keep Fit: daily workout plans'), aboutEn.slice(0, 160))
+  check('英文「关于」里没有中文描述', !aboutEn.includes('每日训练计划'))
+} else {
+  check('英文界面里「关于」的描述也翻译了', false, '__keepFitDebug.AboutDialog is missing')
+}
+state.data.settings = { locale: '' }
+// 后面的历史/统计断言还是中文口径，切回来并让 store 真的刷新一次（改 state 不会自己触发）
+await sandbox.window.__keepFitStore.refresh()
+await flush()
+await flush()
 
 // 列表里的项目徽标统一成「项目 个数 × 组数」：今日计划的平板支撑按秒、俯卧撑按个，
 // 模板/历史走同一个 itemTitle，三处文案不该再各写一套（曾经模板只剩「正常」两个字）

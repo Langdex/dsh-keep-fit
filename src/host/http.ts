@@ -87,6 +87,47 @@ export function isTrustedLocalRequest(req: IncomingMessage): { ok: boolean; reas
   return { ok: true, reason: '' }
 }
 
+/**
+ * DSH 连接层（ctx.connection）里我们用到的那一小块。
+ *
+ * 只声明需要的成员，好让老版本 DSH（没有 connection 服务）也能正常加载。
+ */
+export interface ConnectionLike {
+  requestRejection?: (request: { headers: Record<string, unknown> }) => 401 | 403 | undefined
+}
+
+/**
+ * 这个请求是不是浏览器页面发起的？
+ *
+ * 浏览器发的请求都会带 Origin / Sec-Fetch-*，curl、脚本、e2e 自检则没有。
+ * 只有浏览器请求才需要再过一次连接层的凭据校验——它认的是 DSH 页面携带的令牌，
+ * 本机 CLI 从来不携带，硬套上去会把自己的调试通道也堵死。
+ */
+export function isBrowserRequest(headers: Record<string, unknown>): boolean {
+  return Boolean(headers.origin || headers['sec-fetch-site'] || headers['sec-fetch-mode'] || headers['sec-fetch-dest'])
+}
+
+/**
+ * 把请求交给 DSH 连接层的准入检查（Host/Origin + 浏览器令牌）。
+ *
+ * 返回 401/403 表示连接层拒绝；返回 undefined 表示放行。
+ * 拿不到 connection 服务时（老版本 DSH 或非 Web 载体）返回 undefined，
+ * 此时只剩 isTrustedLocalRequest 的本机同源门禁兜底。
+ */
+export function connectionRejection(
+  connection: ConnectionLike | undefined,
+  headers: Record<string, unknown>,
+): 401 | 403 | undefined {
+  if (!isBrowserRequest(headers)) return undefined
+  if (!connection || typeof connection.requestRejection !== 'function') return undefined
+  try {
+    return connection.requestRejection({ headers }) ?? undefined
+  } catch {
+    // 连接层自己炸了也不能放行：宁可这个请求失败，也不要绕开鉴权。
+    return 401
+  }
+}
+
 export interface IconReader {
   /** 读插件图标（带缓存）；读不到返回 null，由调用方回 404。 */
   read(): Promise<Buffer | null>

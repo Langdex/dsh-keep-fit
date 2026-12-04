@@ -12,7 +12,7 @@
     "esbuild": "0.25.12",
     "typescript": "5.9.3"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "main": "./scripts/index.js",
   "icon": "./scripts/icon.svg",
   "exports": {
@@ -35,6 +35,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Langdex/dsh-keep-fit.git"
+  },
+  "engines": {
+    "dsh": ">=0.2.0 <0.3.0"
   },
   "dsh": {
     "bundle": {

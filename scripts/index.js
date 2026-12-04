@@ -103,6 +103,18 @@ function isTrustedLocalRequest(req) {
   }
   return { ok: true, reason: "" };
 }
+function isBrowserRequest(headers) {
+  return Boolean(headers.origin || headers["sec-fetch-site"] || headers["sec-fetch-mode"] || headers["sec-fetch-dest"]);
+}
+function connectionRejection(connection, headers) {
+  if (!isBrowserRequest(headers)) return void 0;
+  if (!connection || typeof connection.requestRejection !== "function") return void 0;
+  try {
+    return connection.requestRejection({ headers }) ?? void 0;
+  } catch {
+    return 401;
+  }
+}
 function createIconReader(resourcesDir) {
   let cache = null;
   return {
@@ -132,16 +144,236 @@ function parseJsonBody(text2) {
 import { promises as fsp3 } from "node:fs";
 import { join as join3 } from "node:path";
 
+// src/shared/i18n.ts
+var DEFAULT_LOCALE = "zh-CN";
+var EXERCISE_NAMES = {
+  pushup: "\u4FEF\u5367\u6491",
+  squat: "\u6DF1\u8E72",
+  plank: "\u5E73\u677F\u652F\u6491",
+  dumbbell: "\u54D1\u94C3",
+  situp: "\u4EF0\u5367\u8D77\u5750"
+};
+var FEELING_NAMES = ["\u8F7B\u677E", "\u6B63\u5E38", "\u5403\u529B", "\u529B\u7AED"];
+var EN = {
+  // 通用
+  "\u5173\u95ED": "Close",
+  "\u5DF2\u4FDD\u5B58": "Saved",
+  "\u4FDD\u5B58": "Save",
+  "\u53D6\u6D88": "Cancel",
+  "\u5220\u9664": "Delete",
+  "\u7F16\u8F91": "Edit",
+  "\u786E\u5B9A": "OK",
+  "\u8FD4\u56DE": "Back",
+  "\u5237\u65B0": "Refresh",
+  "\u590D\u5236": "Copy",
+  "\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F": "Copied to clipboard",
+  "\u793A\u4F8B\u6570\u636E": "Sample data",
+  // 插件与语言
+  "\u5065\u8EAB\u6253\u5361": "Keep Fit",
+  "\u5207\u6362\u754C\u9762\u8BED\u8A00": "Switch language",
+  "\u8DDF\u968F\u7CFB\u7EDF\u8BED\u8A00": "Follow system language",
+  // 面板外壳
+  "\u4ECA\u65E5\u8BA1\u5212": "Today",
+  "\u8BA1\u5212\u6A21\u677F": "Templates",
+  "\u7EDF\u8BA1": "Stats",
+  "\u5386\u53F2": "History",
+  "\u8BB0\u5F55\u4ECA\u5929\u7684\u8BAD\u7EC3\uFF0C\u6253\u5361\u540E\u8FDB\u5386\u53F2\u4E0E\u7EDF\u8BA1": "Log today\u2019s training \u2014 check-ins feed History and Stats",
+  "\u52A0\u8F7D\u5931\u8D25\uFF1A{msg}": "Failed to load: {msg}",
+  "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026": "Loading data\u2026",
+  // 顶部信息条
+  "\u67E5\u770B\u63D2\u4EF6\u8BE6\u60C5": "Plugin details",
+  "\u5173\u4E8E": "About",
+  "\u63D2\u4EF6\u8BE6\u60C5": "Plugin details",
+  "\u68C0\u67E5\u66F4\u65B0": "Check for updates",
+  "\u6253\u5F00 GitHub \u4ED3\u5E93": "Open the GitHub repository",
+  "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A{msg}": "Update check failed: {msg}",
+  "\u4ED3\u5E93\u8FD8\u6CA1\u6709\u53D1\u5E03\u7248\u672C\uFF08\u6CA1\u6709 tag\uFF09": "No published release yet (no tags)",
+  "\u53D1\u73B0\u65B0\u7248\u672C v{latest}\uFF08\u5F53\u524D v{current}\uFF09\xB7 \u53BB Releases \u4E0B\u8F7D": "New version v{latest} is available (current v{current}) \xB7 download from Releases",
+  "\u5DF2\u662F\u6700\u65B0\u7248\u672C v{current}": "You are on the latest version v{current}",
+  "\u6253\u5F00 Releases": "Open Releases",
+  "\u5305\u540D": "Package",
+  "GitHub \u4ED3\u5E93": "GitHub repository",
+  "\u7248\u672C": "Version",
+  "\u8BB8\u53EF": "License",
+  "\u4F5C\u8005": "Author",
+  "\u6570\u636E\u76EE\u5F55": "Data directory",
+  // 训练项目与感受
+  "\u4FEF\u5367\u6491": "Push-up",
+  "\u6DF1\u8E72": "Squat",
+  "\u5E73\u677F\u652F\u6491": "Plank",
+  "\u54D1\u94C3": "Dumbbell",
+  "\u4EF0\u5367\u8D77\u5750": "Sit-up",
+  "\u8F7B\u677E": "Easy",
+  "\u6B63\u5E38": "Normal",
+  "\u5403\u529B": "Hard",
+  "\u529B\u7AED": "Maxed out",
+  // 单位
+  "\u4E2A": "reps",
+  "\u7EC4": "sets",
+  "\u79D2": "sec",
+  "\u5206\u949F": "min",
+  "\u6B21": "times",
+  // 今日计划 / 编辑行
+  "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA": "Data interface not ready",
+  "\u8BA1\u5212\u4E0D\u5B58\u5728": "Plan not found",
+  "\u4ECA\u65E5\u8BAD\u7EC3": "Today\u2019s workout",
+  "\u672A\u547D\u540D\u6A21\u677F": "Untitled template",
+  "\u8BAD\u7EC3": "Workout",
+  "\u540D\u79F0": "Name",
+  "\u4F8B\u5982\uFF1A\u6668\u7EC3\u3001\u80F8\u817F\u65E5": "e.g. morning session, chest & legs",
+  "\u5DF2\u4FDD\u5B58\u300C{name}\u300D": "Saved \u300C{name}\u300D",
+  "\u5DF2\u5220\u9664\u300C{name}\u300D\uFF0C\u8FDE\u5B83\u7684 1 \u6761\u6253\u5361\u8BB0\u5F55\u4E00\u8D77\u6E05\u6389": "Deleted \u300C{name}\u300D together with its 1 check-in record",
+  "\u5DF2\u5220\u9664\u8BE5\u8BA1\u5212": "Plan deleted",
+  "\u5DF2\u5957\u7528\u6A21\u677F\u300C{name}\u300D\uFF0C\u786E\u8BA4\u540E\u70B9\u4FDD\u5B58": "Applied template \u300C{name}\u300D \u2014 review and save",
+  "\u4ECA\u5929\uFF08{date}\uFF09": "Today ({date})",
+  "\u5171 {n} \u6761": "{n} in total",
+  "\u4ECA\u5929\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BA1\u5212\uFF0C\u5148\u5728\u4E0B\u9762\u65B0\u5EFA\u4E00\u6761": "No plan for today yet \u2014 create one below",
+  "\u672A\u547D\u540D\u8BAD\u7EC3": "Untitled workout",
+  "\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97": "Timed exercises (plank) count 10 s \u2248 1 rep",
+  "{n} \u4E2A\u5F53\u91CF": "{n} volume",
+  "\u7EA6 {n} \u4E2A\u5F53\u91CF": "about {n} volume",
+  "\u5DF2\u64A4\u9500\u6253\u5361": "Check-in undone",
+  "\u5DF2\u5B8C\u6210\u300C{name}\u300D\uFF0C\u5DF2\u6253\u5361": "\u300C{name}\u300D completed \u2014 checked in",
+  "\u7F16\u8F91\u8BAD\u7EC3\u8BA1\u5212": "Edit workout plan",
+  "\u65B0\u5EFA\u8BAD\u7EC3\u8BA1\u5212": "New workout plan",
+  "\u53EF\u4ECE\u6A21\u677F\u5957\u7528\uFF1A": "Templates available: ",
+  "\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE": "+ Add exercise",
+  "\u4FDD\u5B58\u4FEE\u6539": "Save changes",
+  "\u4FDD\u5B58\u8BA1\u5212": "Save plan",
+  "\u53D6\u6D88\u7F16\u8F91": "Cancel",
+  "\u5957\u7528\u300C{name}\u300D": "Apply \u300C{name}\u300D",
+  "\u6301\u7EED\u65F6\u95F4\uFF08\u79D2\uFF09": "Duration (s)",
+  "\u6B21\u6570\uFF08\u4E2A\uFF09": "Reps",
+  "\u4F11\u606F\uFF08\u79D2\uFF09": "Rest (s)",
+  "\u8BAD\u7EC3\u611F\u53D7": "How it felt",
+  "\u5220\u9664\u8FD9\u4E00\u9879": "Remove this exercise",
+  "{reps} \u4E2A \xD7 {sets} \u7EC4": "{reps} reps \xD7 {sets} sets",
+  "{duration} \u79D2 \xD7 {sets} \u7EC4": "{duration} s \xD7 {sets} sets",
+  "{name} {summary} \xB7 \u4F11\u606F {sec}s \xB7 {feeling}": "{name} {summary} \xB7 rest {sec}s \xB7 {feeling}",
+  // 统计
+  "\u6309\u65E5": "Day",
+  "\u6309\u5468": "Week",
+  "\u6309\u6708": "Month",
+  "\u6309\u65E5\u671F": "By date",
+  "\u6309\u8BAD\u7EC3\u9879\u76EE": "By exercise",
+  "\u7EDF\u8BA1\u57FA\u51C6\u65E5": "As of",
+  "\u56DE\u5230\u4ECA\u5929": "Back to today",
+  "\u5BFC\u51FA Markdown \u62A5\u544A\uFF0C\u53EF\u4EE5\u76F4\u63A5\u8D34\u8FDB\u7B14\u8BB0\u6216\u804A\u5929": "Export a Markdown report you can paste into notes or chat",
+  "\u5BFC\u51FA Markdown": "Export Markdown",
+  "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55\u7684 reports \u6587\u4EF6\u5939": "Also write it into the reports folder under the data directory",
+  "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55": "Export and save to data dir",
+  "{from} ~ {to} \xB7 \u5171 {n} \u5929 \xB7 \u6253\u5361 {m} \u6B21": "{from} ~ {to} \xB7 {n} days \xB7 {m} check-ins",
+  "\u603B\u5F53\u91CF": "Volume",
+  "\u603B\u7EC4\u6570": "Sets",
+  "\u8BAD\u7EC3\u9879\u76EE": "Exercises",
+  "\u9879": "items",
+  "\u6BCF\u65E5\u5F53\u91CF": "Volume per day",
+  "\u8FD9\u6BB5\u65F6\u95F4\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55": "No records in this period",
+  "\u6309\u8BAD\u7EC3\u9879\u76EE\u7684\u5F53\u91CF": "Volume by exercise",
+  "{date}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4": "{date}: {n} volume / {m} sets",
+  "{name}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4 / {k} \u6B21": "{name}: {n} volume / {m} sets / {k} times",
+  "\u6B21\u6570": "Count",
+  "\u5F53\u91CF": "Volume",
+  "\u5BFC\u51FA\u63A5\u53E3\u672A\u5C31\u7EEA": "Export is not available",
+  "\u5BFC\u51FA\u5185\u5BB9\u4E3A\u7A7A": "The export is empty",
+  "\u5DF2\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230 {path}": "Exported and saved to {path}",
+  "\u5DF2\u5BFC\u51FA {name}": "Exported {name}",
+  "\u6570\u636E\u76EE\u5F55/reports": "data dir/reports",
+  // 历史
+  "\u8BAD\u7EC3\u5386\u53F2 \uFF08{n}\uFF09": "Training history ({n})",
+  "\u6253\u5F00\u6587\u4EF6": "Open file",
+  "\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D dsh-keep-fit.json": "Reveal dsh-keep-fit.json in the file manager",
+  "\u5220\u9664\u5386\u53F2": "Delete history",
+  "\u786E\u8BA4\u6E05\u7A7A": "Confirm clearing",
+  "\u5C06\u5220\u9664\u6240\u6709\u5386\u53F2\u8BAD\u7EC3\u8BB0\u5F55\uFF08\u5305\u62EC\u5DF2\u6253\u5361\u548C\u672A\u6253\u5361\u7684\u8BA1\u5212\u8BB0\u5F55\uFF09\uFF0C\u7EDF\u8BA1\u6570\u5B57\u4F1A\u540C\u6B65\u5F52\u96F6\uFF1B\u8BA1\u5212\u6A21\u677F\u4E0D\u53D7\u5F71\u54CD\u3002": "This deletes every training record (checked in or not) and resets the stats to zero. Plan templates are not affected.",
+  "\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55\uFF0C\u53BB\u300C\u4ECA\u65E5\u8BA1\u5212\u300D\u6253\u5361\u4E00\u6B21\u770B\u770B": "No records yet \u2014 check in once from Today",
+  "\u6253\u5361\u65F6\u95F4 {time}": "Checked in {time}",
+  "\u5408\u8BA1\u7EA6 {n} \u4E2A\u5F53\u91CF": "about {n} volume in total",
+  "\u5DF2\u6E05\u7A7A\u5386\u53F2\u8BB0\u5F55": "History cleared",
+  "\u5386\u53F2\u8BB0\u5F55\u548C\u7EDF\u8BA1\u5DF2\u7ECF\u4E00\u8D77\u6E05\u7A7A": "History and stats were cleared together",
+  "\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D dsh-keep-fit.json\uFF1A{path}": "Opened the folder and selected dsh-keep-fit.json: {path}",
+  "\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A{msg}": "Failed to open the file: {msg}",
+  "\u6CA1\u80FD\u542F\u52A8\u6587\u4EF6\u7BA1\u7406\u5668": "Could not start the file manager",
+  // 打卡状态
+  "\u6253\u5361": "Check in",
+  "\u64A4\u9500\u6253\u5361": "Undo check-in",
+  "\u5DF2\u6253\u5361": "Checked in",
+  "\u672A\u6253\u5361": "Not checked in",
+  "\u8FD8\u6CA1\u6709\u4ECA\u5929\u7684\u8BA1\u5212": "No plan for today yet",
+  "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u4EFB\u4F55\u8BAD\u7EC3\u9879\u76EE": "No exercises added yet",
+  // 模板页与编辑行补充
+  "\u9879\u76EE": "Exercise",
+  "\u7EC4\u6570": "Sets",
+  "\u6A21\u677F\u9700\u8981\u4E00\u4E2A\u540D\u5B57": "A template needs a name",
+  "\u5DF2\u4FDD\u5B58\u6A21\u677F\u300C{name}\u300D": 'Saved template "{name}"',
+  "\u5DF2\u6709\u6A21\u677F\uFF08{n}\uFF09": "Saved templates ({n})",
+  "\u8FD8\u6CA1\u6709\u6A21\u677F\uFF0C\u628A\u5E38\u7528\u7EC4\u5408\u5B58\u4E0B\u6765\uFF0C\u4E4B\u540E\u4E00\u70B9\u5C31\u80FD\u5957\u7528": "No templates yet. Save a common combination and apply it later in one click.",
+  "\u5DF2\u5220\u9664\u8BE5\u6A21\u677F": "Template deleted",
+  "\u7F16\u8F91\u6A21\u677F": "Edit template",
+  "\u65B0\u5EFA\u6A21\u677F": "New template",
+  "\u4F8B\u5982\uFF1A\u6668\u7EC3\u4E09\u4EF6\u5957": "e.g. Morning three",
+  "\u4FDD\u5B58\u6A21\u677F": "Save template",
+  // 导出报告（宿主侧，键里带参数，跟界面文案分开写）
+  "{name} {duration} \u79D2 \xD7 {sets} \u7EC4": "{name} {duration}s \xD7 {sets} sets",
+  "{name} {reps} \u4E2A \xD7 {sets} \u7EC4": "{name} {reps} reps \xD7 {sets} sets",
+  "# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08{scope}\uFF09": "# Keep Fit stats ({scope})",
+  "> \u751F\u6210\u65F6\u95F4\uFF1A{time}\uFF08UTC+8\uFF09": "> Generated at {time} (UTC+8)",
+  "- \u533A\u95F4\uFF1A{from} ~ {to}": "- Range: {from} ~ {to}",
+  "- \u6253\u5361\u5929\u6570\uFF1A{n}": "- Check-in days: {n}",
+  "- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A{n}": "- Total volume: {n}",
+  "- \u603B\u7EC4\u6570\uFF1A{n}": "- Total sets: {n}",
+  "_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_": "_No check-ins in this range yet._",
+  "| \u8BAD\u7EC3\u9879\u76EE | \u6B21\u6570 | \u7EC4\u6570 | \u8BAD\u7EC3\u5F53\u91CF |": "| Exercise | Times | Sets | Volume |",
+  "| --- | --- | --- | --- |": "| --- | --- | --- | --- |",
+  "## \u6309\u8BAD\u7EC3\u9879\u76EE": "## By exercise",
+  "## \u6309\u65E5\u660E\u7EC6": "## Daily detail",
+  "| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |": "| Date | Volume | Sets | Feeling |",
+  "\u3001": ", ",
+  "## \u6253\u5361\u8BB0\u5F55": "## Check-ins",
+  "- {item} \xB7 \u4F11\u606F {rest} \u79D2{feeling}": "- {item} \xB7 rest {rest}s{feeling}",
+  "\u7531 dsh-keep-fit \u63D2\u4EF6\u751F\u6210\u3002": "Generated by the dsh-keep-fit plugin.",
+  // package.json 的 description（「关于」弹窗里显示，两处清单保持同一句）
+  "\u5065\u8EAB\u6253\u5361\uFF1A\u6BCF\u65E5\u8BAD\u7EC3\u8BA1\u5212\u3001\u6A21\u677F\u590D\u7528\u3001\u65E5/\u5468/\u6708\u4E0E\u8BAD\u7EC3\u9879\u76EE\u7EDF\u8BA1\uFF0C\u652F\u6301\u5BFC\u51FA Markdown\u3002": "Keep Fit: daily workout plans, reusable templates, day/week/month and per-exercise stats, with Markdown export.",
+  // 检查更新的宿主侧提示
+  "\u6CA1\u6709\u914D\u7F6E\u4ED3\u5E93\u5730\u5740": "No repository configured",
+  "\u4ED3\u5E93\u4E0D\u5B58\u5728\u6216\u8FD8\u662F\u79C1\u6709\u7684": "Repository not found or still private",
+  "GitHub \u63A5\u53E3\u9650\u6D41\u4E86\uFF0C\u8FC7\u4E00\u4F1A\u513F\u518D\u8BD5": "GitHub API rate limit hit, try again later",
+  "GitHub \u8FD4\u56DE HTTP {status}": "GitHub responded HTTP {status}",
+  "\u8FDE GitHub \u8D85\u65F6\u4E86": "GitHub request timed out"
+};
+function scopeLabel(locale, scope, byExercise) {
+  if (byExercise) return tr(locale, "\u6309\u8BAD\u7EC3\u9879\u76EE");
+  if (scope === "week") return tr(locale, "\u6309\u5468");
+  if (scope === "month") return tr(locale, "\u6309\u6708");
+  return tr(locale, "\u6309\u65E5");
+}
+function isLocale(raw) {
+  return raw === "zh-CN" || raw === "en";
+}
+function normalizePreference(raw) {
+  return isLocale(raw) ? raw : "";
+}
+function tr(locale, text2, params) {
+  const template = locale === "en" ? EN[text2] || text2 : text2;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, key) => key in params ? String(params[key]) : match);
+}
+
 // src/shared/exercises.ts
+function entry(id, unit) {
+  const name2 = EXERCISE_NAMES[id] || id;
+  return { id, name: name2, label: name2, unit, timed: unit === "seconds" };
+}
 var EXERCISES = [
-  { id: "pushup", name: "\u4FEF\u5367\u6491", label: "\u4FEF\u5367\u6491", unit: "reps", timed: false },
-  { id: "squat", name: "\u6DF1\u8E72", label: "\u6DF1\u8E72", unit: "reps", timed: false },
-  { id: "plank", name: "\u5E73\u677F\u652F\u6491", label: "\u5E73\u677F\u652F\u6491", unit: "seconds", timed: true },
-  { id: "dumbbell", name: "\u54D1\u94C3", label: "\u54D1\u94C3", unit: "reps", timed: false },
-  { id: "situp", name: "\u4EF0\u5367\u8D77\u5750", label: "\u4EF0\u5367\u8D77\u5750", unit: "reps", timed: false }
+  entry("pushup", "reps"),
+  entry("squat", "reps"),
+  entry("plank", "seconds"),
+  entry("dumbbell", "reps"),
+  entry("situp", "reps")
 ];
 var EXERCISE_MAP = new Map(EXERCISES.map((item) => [item.id, item]));
 var EXERCISE_IDS = EXERCISES.map((item) => item.id);
+var FEELINGS = [...FEELING_NAMES];
 var REST_DEFAULT = 120;
 
 // src/shared/date.ts
@@ -175,7 +407,14 @@ function newId(prefix) {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 function emptyData(recoveredFrom = "") {
-  const data = { version: DATA_VERSION, templates: [], plans: [], logs: [] };
+  const data = {
+    version: DATA_VERSION,
+    // '' = 跟随平台语言；这里不给默认中文，否则「跟随平台」永远轮不到。
+    settings: { locale: "" },
+    templates: [],
+    plans: [],
+    logs: []
+  };
   if (recoveredFrom) data.recoveredFrom = recoveredFrom;
   return data;
 }
@@ -201,7 +440,9 @@ function normalizeTemplate(raw, options = {}) {
   const now = nowIso();
   return {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("tpl"),
-    name: text(raw?.name, 60) || "\u672A\u547D\u540D\u6A21\u677F",
+    // 名字留空，由界面按当前语言补「未命名模板」之类的占位；
+    // 存成中文就会在英文界面里露出来。
+    name: text(raw?.name, 60) || "",
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     createdAt: typeof raw?.createdAt === "string" ? raw.createdAt : now,
@@ -214,7 +455,7 @@ function normalizePlan(raw, options = {}) {
   return {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("plan"),
     date: safeDateKey(raw?.date),
-    name: text(raw?.name, 60) || "\u4ECA\u65E5\u8BAD\u7EC3",
+    name: text(raw?.name, 60) || "",
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     templateId: typeof raw?.templateId === "string" ? raw.templateId : "",
@@ -230,7 +471,7 @@ function normalizeLog(raw) {
     id: typeof raw?.id === "string" && raw.id ? raw.id : newId("log"),
     date: safeDateKey(raw?.date),
     planId: text(raw?.planId, 80),
-    planName: text(raw?.planName, 60) || "\u8BAD\u7EC3",
+    planName: text(raw?.planName, 60) || "",
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     checkinAt: typeof raw?.checkinAt === "string" ? raw.checkinAt : now
@@ -239,6 +480,7 @@ function normalizeLog(raw) {
 function normalizeData(raw, options = {}) {
   const data = emptyData();
   if (!raw || typeof raw !== "object") return data;
+  data.settings = { locale: normalizePreference(raw.settings && raw.settings.locale) };
   if (Array.isArray(raw.templates)) data.templates = raw.templates.slice(0, 200).map((item) => normalizeTemplate(item, options));
   if (Array.isArray(raw.plans)) data.plans = raw.plans.slice(-3e3).map((item) => normalizePlan(item, options));
   if (Array.isArray(raw.logs)) data.logs = raw.logs.slice(-2e4).map(normalizeLog);
@@ -258,19 +500,26 @@ function normalizeExercises(list) {
 
 // src/host/markdown.ts
 function perSet(item, exercises, num2) {
-  const ex = exercises.find((entry) => entry.id === item.exerciseId);
+  const ex = exercises.find((entry2) => entry2.id === item.exerciseId);
   return ex && ex.timed ? num2(item.duration, 0, 36e3) / 10 : num2(item.reps, 0, 1e4);
 }
 function mdCell(value) {
-  return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return String(value ?? "").replace(/\\/g, "\\\\").replace(/\r?\n/g, " ");
+}
+function tOf(opts) {
+  const chosen = isLocale(opts.locale) ? opts.locale : DEFAULT_LOCALE;
+  return (text2, params) => tr(chosen, text2, params);
 }
 function itemLabel(item, opts) {
-  const ex = opts.exercises.find((entry) => entry.id === item.exerciseId);
+  const t = tOf(opts);
+  const ex = opts.exercises.find((entry2) => entry2.id === item.exerciseId);
   const sets = opts.num(item.sets, 1, 100);
-  if (ex && ex.timed) return `${ex.name} ${opts.num(item.duration, 0, 36e3)} \u79D2 \xD7 ${sets} \u7EC4`;
-  return `${ex ? ex.name : item.exerciseId} ${opts.num(item.reps, 0, 1e4)} \u4E2A \xD7 ${sets} \u7EC4`;
+  const name2 = ex ? t(ex.name) : String(item.exerciseId);
+  if (ex && ex.timed) return t("{name} {duration} \u79D2 \xD7 {sets} \u7EC4", { name: name2, duration: opts.num(item.duration, 0, 36e3), sets });
+  return t("{name} {reps} \u4E2A \xD7 {sets} \u7EC4", { name: name2, reps: opts.num(item.reps, 0, 1e4), sets });
 }
 function buildExportStats(data, scope, anchor, opts) {
+  const t = tOf(opts);
   const plans = data.plans || [];
   const logs = data.logs || [];
   const plansById = new Map(plans.map((plan) => [plan.id, plan]));
@@ -317,61 +566,62 @@ function buildExportStats(data, scope, anchor, opts) {
     exerciseRows: [...byExercise.values()].sort((a, b) => b.equivalent - a.equivalent),
     logs: reached.map((log) => {
       const plan = plansById.get(log.planId);
-      return { ...log, planName: plan ? plan.name : log.planName };
+      return { ...log, planName: (plan ? plan.name : log.planName) || t("\u8BAD\u7EC3") };
     })
   };
 }
 function renderMarkdown(result, opts) {
-  const label = result.scope === "day" ? "\u6309\u65E5" : result.scope === "week" ? "\u6309\u5468" : "\u6309\u6708";
+  const t = tOf(opts);
+  const scopeLabel2 = result.scope === "day" ? t("\u6309\u65E5") : result.scope === "week" ? t("\u6309\u5468") : t("\u6309\u6708");
   const byExercise = result.byExercise === true;
   const lines = [];
-  lines.push(`# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08${byExercise ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : label}\uFF09`, "");
-  lines.push(`> \u751F\u6210\u65F6\u95F4\uFF1A${formatDateTime(Date.now())}\uFF08UTC+8\uFF09`, "");
-  lines.push(`- \u533A\u95F4\uFF1A${result.from} ~ ${result.to}`);
-  lines.push(`- \u6253\u5361\u5929\u6570\uFF1A${result.dayCount}`);
-  lines.push(`- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A${result.equivalent}`);
-  lines.push(`- \u603B\u7EC4\u6570\uFF1A${result.sets}`, "");
+  lines.push(t("# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08{scope}\uFF09", { scope: byExercise ? t("\u6309\u8BAD\u7EC3\u9879\u76EE") : scopeLabel2 }), "");
+  lines.push(t("> \u751F\u6210\u65F6\u95F4\uFF1A{time}\uFF08UTC+8\uFF09", { time: formatDateTime(Date.now()) }), "");
+  lines.push(t("- \u533A\u95F4\uFF1A{from} ~ {to}", { from: result.from, to: result.to }));
+  lines.push(t("- \u6253\u5361\u5929\u6570\uFF1A{n}", { n: result.dayCount }));
+  lines.push(t("- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A{n}", { n: result.equivalent }));
+  lines.push(t("- \u603B\u7EC4\u6570\uFF1A{n}", { n: result.sets }), "");
   const exerciseTable = () => {
     if (!result.exerciseRows.length) {
-      lines.push("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_");
+      lines.push(t("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_"));
       return;
     }
-    lines.push("| \u8BAD\u7EC3\u9879\u76EE | \u6B21\u6570 | \u7EC4\u6570 | \u8BAD\u7EC3\u5F53\u91CF |", "| --- | --- | --- | --- |");
+    lines.push(t("| \u8BAD\u7EC3\u9879\u76EE | \u6B21\u6570 | \u7EC4\u6570 | \u8BAD\u7EC3\u5F53\u91CF |"), t("| --- | --- | --- | --- |"));
     for (const row of result.exerciseRows) {
-      const ex = opts.exercises.find((entry) => entry.id === row.exerciseId);
-      lines.push(`| ${mdCell(ex ? ex.name : row.exerciseId)} | ${row.times} | ${row.sets} | ${Math.round(row.equivalent)} |`);
+      const ex = opts.exercises.find((entry2) => entry2.id === row.exerciseId);
+      lines.push(`| ${mdCell(ex ? t(ex.name) : row.exerciseId)} | ${row.times} | ${row.sets} | ${Math.round(row.equivalent)} |`);
     }
   };
   if (byExercise) {
-    lines.push("## \u6309\u8BAD\u7EC3\u9879\u76EE", "");
+    lines.push(t("## \u6309\u8BAD\u7EC3\u9879\u76EE"), "");
     exerciseTable();
     lines.push("");
   }
-  lines.push("## \u6309\u65E5\u660E\u7EC6", "");
-  lines.push("| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |", "| --- | --- | --- | --- |");
+  lines.push(t("## \u6309\u65E5\u660E\u7EC6"), "");
+  lines.push(t("| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |"), t("| --- | --- | --- | --- |"));
   for (const item of result.series) {
-    const log = result.logs.find((entry) => entry.date === String(item.date));
-    const feelings = log && Array.isArray(log.items) ? [...new Set(log.items.map((it) => it.feeling).filter(Boolean))].join("\u3001") : "";
+    const log = result.logs.find((entry2) => entry2.date === String(item.date));
+    const feelings = log && Array.isArray(log.items) ? [...new Set(log.items.map((it) => it.feeling ? t(it.feeling) : "").filter(Boolean))].join(t("\u3001")) : "";
     lines.push(`| ${item.date} | ${item.equivalent} | ${item.sets} | ${mdCell(feelings) || "-"} |`);
   }
   if (!byExercise) {
-    lines.push("", "## \u6309\u8BAD\u7EC3\u9879\u76EE", "");
+    lines.push("", t("## \u6309\u8BAD\u7EC3\u9879\u76EE"), "");
     exerciseTable();
   }
-  lines.push("", "## \u6253\u5361\u8BB0\u5F55", "");
-  if (!result.logs.length) lines.push("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_");
+  lines.push("", t("## \u6253\u5361\u8BB0\u5F55"), "");
+  if (!result.logs.length) lines.push(t("_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_"));
   else {
     for (const log of result.logs) {
       lines.push(`### ${log.date} \xB7 ${mdCell(log.planName)}`, "");
       const items = Array.isArray(log.items) ? log.items : [];
       for (const item of items) {
         const rest = opts.num(item.restSeconds, 0, 3600) || opts.restDefault;
-        lines.push(`- ${itemLabel(item, opts)} \xB7 \u4F11\u606F ${rest} \u79D2${item.feeling ? " \xB7 " + mdCell(item.feeling) : ""}`);
+        lines.push(t("- {item} \xB7 \u4F11\u606F {rest} \u79D2{feeling}", { item: itemLabel(item, opts), rest, feeling: item.feeling ? " \xB7 " + mdCell(t(item.feeling)) : "" }));
       }
       lines.push("");
     }
   }
-  lines.push("", "---", "", "\u7531 dsh-keep-fit \u63D2\u4EF6\u751F\u6210\u3002");
+  lines.push("", "---", "", t("\u7531 dsh-keep-fit \u63D2\u4EF6\u751F\u6210\u3002"));
   return lines.join("\n");
 }
 
@@ -580,25 +830,26 @@ function pickLatest(tags) {
   }
   return best;
 }
-async function checkUpdate(repo, current, timeoutMs = 8e3) {
+async function checkUpdate(repo, current, locale = DEFAULT_LOCALE, timeoutMs = 8e3) {
+  const t = (text2, params) => tr(isLocale(locale) ? locale : DEFAULT_LOCALE, text2, params);
   const url = `https://github.com/${repo}/releases`;
   const base = { ok: false, current, latest: "", hasUpdate: false, url, checkedAt: nowIso() };
-  if (!repo) return { ...base, error: "\u6CA1\u6709\u914D\u7F6E\u4ED3\u5E93\u5730\u5740" };
+  if (!repo) return { ...base, error: t("\u6CA1\u6709\u914D\u7F6E\u4ED3\u5E93\u5730\u5740") };
   try {
     const response = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, {
       headers: { accept: "application/vnd.github+json", "user-agent": "dsh-keep-fit-update-check" },
       signal: AbortSignal.timeout(timeoutMs)
     });
-    if (response.status === 404) return { ...base, error: "\u4ED3\u5E93\u4E0D\u5B58\u5728\u6216\u8FD8\u662F\u79C1\u6709\u7684" };
-    if (response.status === 403) return { ...base, error: "GitHub \u63A5\u53E3\u9650\u6D41\u4E86\uFF0C\u8FC7\u4E00\u4F1A\u513F\u518D\u8BD5" };
-    if (!response.ok) return { ...base, error: `GitHub \u8FD4\u56DE HTTP ${response.status}` };
+    if (response.status === 404) return { ...base, error: t("\u4ED3\u5E93\u4E0D\u5B58\u5728\u6216\u8FD8\u662F\u79C1\u6709\u7684") };
+    if (response.status === 403) return { ...base, error: t("GitHub \u63A5\u53E3\u9650\u6D41\u4E86\uFF0C\u8FC7\u4E00\u4F1A\u513F\u518D\u8BD5") };
+    if (!response.ok) return { ...base, error: t("GitHub \u8FD4\u56DE HTTP {status}", { status: response.status }) };
     const list = await response.json();
     if (!Array.isArray(list) || list.length === 0) return { ...base, ok: true, latest: "" };
     const latest = pickLatest(list.map((item) => String(item?.name || "")));
     if (!latest) return { ...base, ok: true, latest: "" };
     return { ...base, ok: true, latest, hasUpdate: compareVersion(latest, current) > 0 };
   } catch (error) {
-    const message = error && error.name === "TimeoutError" ? "\u8FDE GitHub \u8D85\u65F6\u4E86" : String(error && error.message || error);
+    const message = error && error.name === "TimeoutError" ? t("\u8FDE GitHub \u8D85\u65F6\u4E86") : String(error && error.message || error);
     return { ...base, error: message };
   }
 }
@@ -616,13 +867,14 @@ function upsert(list, entity, limit, front = false) {
 function createRoutes(deps) {
   const { store, dataDir, dataFile, revealScript, meta } = deps;
   const withData = store.withData;
-  const markdownOptions = {
+  const markdownOptions = (locale) => ({
     exercises: EXERCISES,
     restDefault: 120,
+    locale,
     num: (value, min, max) => num(value, min, max),
     weekStart: (key) => weekStart(key),
     shiftKey: (key, delta) => shiftKey(key, delta)
-  };
+  });
   return {
     /** 一次拿全量：前端首屏用。 */
     async state() {
@@ -646,6 +898,18 @@ function createRoutes(deps) {
         return data;
       });
       return { ok: true, id };
+    },
+    /**
+     * 界面语言偏好：存在插件自己的数据文件里（`settings.locale`）。
+     * '' = 跟随平台语言；前端保存后 mutate 会立刻 refresh，所以切换是即时生效的。
+     */
+    async "settings.save"(body) {
+      const locale = normalizePreference(body && body.locale);
+      await withData((data) => {
+        data.settings = { locale };
+        return data;
+      });
+      return { ok: true, settings: { locale } };
     },
     async "plan.save"(body) {
       const raw = body.plan && typeof body.plan === "object" ? body.plan : body;
@@ -678,12 +942,15 @@ function createRoutes(deps) {
       const planId = text(body.id, 80) || text(body.planId, 80);
       if (!planId) return { ok: false, error: "missing-id" };
       const feasibility = await withData();
+      const savedLocale = feasibility.settings && feasibility.settings.locale;
+      const locale = isLocale(savedLocale) ? savedLocale : DEFAULT_LOCALE;
+      const planMissing = tr(locale, "\u8BA1\u5212\u4E0D\u5B58\u5728");
       const found = feasibility.plans.find((item) => item.id === planId);
-      if (!found) throw Object.assign(new Error("\u8BA1\u5212\u4E0D\u5B58\u5728"), { status: 404, code: "plan-not-found" });
+      if (!found) throw Object.assign(new Error(planMissing), { status: 404, code: "plan-not-found" });
       let record;
       const plan = await withData((data) => {
         const target = data.plans.find((item) => item.id === planId);
-        if (!target) throw Object.assign(new Error("\u8BA1\u5212\u4E0D\u5B58\u5728"), { status: 404, code: "plan-not-found" });
+        if (!target) throw Object.assign(new Error(planMissing), { status: 404, code: "plan-not-found" });
         const now = nowIso();
         target.done = true;
         target.doneAt = now;
@@ -752,9 +1019,14 @@ function createRoutes(deps) {
       const byExercise = q.by === "exercise" || q.by === "item";
       const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : nowDateKey();
       const data = await withData();
-      const result = { ...buildExportStats(normalizeData(data), scope, anchor, markdownOptions), byExercise };
-      const markdown = renderMarkdown(result, markdownOptions);
-      const filename = "\u5065\u8EAB\u6253\u5361-" + (byExercise ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : scope) + "-" + result.from + (result.from === result.to ? "" : "_" + result.to) + ".md";
+      const normalized = normalizeData(data);
+      const saved = normalized.settings && normalized.settings.locale;
+      const reportLocale = isLocale(saved) ? saved : DEFAULT_LOCALE;
+      const options = markdownOptions(reportLocale);
+      const result = { ...buildExportStats(normalized, scope, anchor, options), byExercise };
+      const markdown = renderMarkdown(result, options);
+      const label = scopeLabel(reportLocale, scope, byExercise);
+      const filename = tr(reportLocale, "\u5065\u8EAB\u6253\u5361") + "-" + label + "-" + result.from + (result.from === result.to ? "" : "_" + result.to) + ".md";
       let written = "";
       if (q.write === "1" || body?.write === 1) {
         const dir = join3(dataDir, REPORTS_DIR);
@@ -781,7 +1053,9 @@ function createRoutes(deps) {
      * 没网/被限流/仓库还没打 tag 都正常返回，由前端决定怎么提示。
      */
     async "update.check"() {
-      return checkUpdate(meta.repository, meta.version);
+      const normalized = normalizeData(await withData());
+      const saved = normalized.settings && normalized.settings.locale;
+      return checkUpdate(meta.repository, meta.version, isLocale(saved) ? saved : DEFAULT_LOCALE);
     }
   };
 }
@@ -836,8 +1110,15 @@ function apply(ctx) {
       path: ROUTE_SEGMENT,
       handler: async (req, res) => {
         try {
-          if (!isTrustedLocalRequest(req)) {
-            sendJson(res, 401, { ok: false, error: "forbidden-origin" });
+          const trust = isTrustedLocalRequest(req);
+          if (!trust.ok) {
+            sendJson(res, 401, { ok: false, error: "forbidden-origin", detail: trust.reason });
+            return;
+          }
+          const connection = typeof ctx.get === "function" ? ctx.get("connection") : void 0;
+          const rejected = connectionRejection(connection, req.headers ?? {});
+          if (rejected) {
+            sendJson(res, rejected, { ok: false, error: "forbidden-connection" });
             return;
           }
           const url = new URL(req.url ?? "/", "http://localhost");

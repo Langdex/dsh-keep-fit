@@ -6,6 +6,7 @@
  */
 import React from 'react'
 import { dateKey } from '@shared/date'
+import { LOCALE_LABELS, otherLocale } from '@shared/i18n'
 import { useAutoNotice, useStore, useStateSafe, useEffectSafe } from './hooks'
 import { TodayView } from './views/TodayView'
 import { TemplatesView } from './views/TemplatesView'
@@ -14,6 +15,7 @@ import { HistoryView } from './views/HistoryView'
 import { Msg } from './components/basic'
 import { PluginHeader } from './components/PluginHeader'
 import { DumbbellIcon } from './PanelIcon'
+import { locale, t } from './i18n'
 
 const TABS = [
   { key: 'today', label: '今日计划' },
@@ -31,7 +33,7 @@ export interface PanelViewProps {
 export function PanelView(props: PanelViewProps) {
   const [tab, setTab] = useStateSafe<string>('today')
   const store = useStore()
-  const heading = props.title ? props.title() : '健身打卡'
+  const heading = props.title ? props.title() : t('健身打卡')
 
   useEffectSafe(() => {
     if (!store.loaded) void store.refresh()
@@ -45,8 +47,17 @@ export function PanelView(props: PanelViewProps) {
     if (store.error) setErrorNotice(store.error)
   }, [store.error])
 
+  /**
+   * 语言切换：写进数据文件后 mutate 内部会 refresh，
+   * refresh 在 setState 之前就把模块级语言换掉，所以这一帧渲染出来就是新语言。
+   */
+  const switchLocale = (): void => {
+    const next = otherLocale(locale())
+    void store.mutate('settings.save', { locale: next }, '')
+  }
+
   const body = !store.loaded
-    ? React.createElement('div', { className: 'kf-empty' }, store.error ? `加载失败：${store.error}` : '正在加载数据…')
+    ? React.createElement('div', { className: 'kf-empty' }, store.error ? t('加载失败：{msg}', { msg: store.error }) : t('正在加载数据…'))
     : tab === 'templates'
       ? React.createElement(TemplatesView, { data: store.data, saveTemplate: store.mutate })
       : tab === 'stats'
@@ -61,14 +72,22 @@ export function PanelView(props: PanelViewProps) {
     React.createElement(PluginHeader, {
       icon: React.createElement(DumbbellIcon, { size: 18 }),
       title: heading,
-      subtitle: `${dateKey()} · 记录今天的训练，打卡后进历史与统计`,
+      subtitle: `${dateKey()} · ${t('记录今天的训练，打卡后进历史与统计')}`,
       fetchJson: store.fetchJson || props.fetchJson,
+      localeLabel: LOCALE_LABELS[otherLocale(locale())],
+      onToggleLocale: switchLocale,
     }),
     errorNotice ? React.createElement(Msg, { tone: 'err' }, errorNotice) : null,
     React.createElement(
       'div',
       { className: 'kf-tabs' },
-      TABS.map((entry) => React.createElement('button', { key: entry.key, type: 'button', className: 'kf-tab', 'data-active': String(tab === entry.key), onClick: () => setTab(entry.key) }, entry.label)),
+      TABS.map((entry) =>
+        React.createElement(
+          'button',
+          { key: entry.key, type: 'button', className: 'kf-tab', 'data-active': String(tab === entry.key), onClick: () => setTab(entry.key) },
+          t(entry.label),
+        ),
+      ),
     ),
     body,
   )

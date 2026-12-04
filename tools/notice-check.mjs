@@ -205,7 +205,7 @@ if (typeof historyView === 'function') {
     data: { version: 1, templates: [], plans: [], logs: [{ id: 'l1', date: '2026-12-03', planName: '晚间', items: [], checkinAt: '' }], exercises: [] },
     onChanged: () => undefined,
     mutate: async () => ({ ok: true, message: '' }),
-    fetchJson: async () => ({ launched: true, path: 'C:\\Users\\Administrator\\.dsh\\dsh-keep-fit' }),
+    fetchJson: async () => ({ launched: true, path: 'C:\\Users\\test\\.dsh\\dsh-keep-fit' }),
   })
   const revealBtn = findHistoryButton(historyTree, '打开文件')[0]
   if (!revealBtn) throw new Error('没找到「打开文件」按钮')

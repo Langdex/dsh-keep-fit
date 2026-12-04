@@ -6,6 +6,7 @@ import type { KeepFitData, Log, StatsScope, StatsResult, ExerciseStatRow, PlanIt
 import { dateKey, shiftKey, weekStart, startOfMonth } from '@shared/date'
 import { EXERCISES, isTimed } from '@shared/exercises'
 import { repsOf } from './logic'
+import { tText } from './i18n'
 
 export interface ExerciseLike {
   id: string
@@ -80,7 +81,8 @@ export function buildStats(data: KeepFitData, scope: StatsScope = 'week', anchor
 
   const labels = new Map<string, string>()
   for (const exercise of [...EXERCISES, ...normalizeExerciseList(data.exercises)]) {
-    labels.set(exercise.id, exercise.label || exercise.name || exercise.id)
+    // 项目名在数据/内置表里是中文，行标签在展示层翻成当前语言。
+    labels.set(exercise.id, tText(exercise.label || exercise.name || exercise.id))
   }
 
   let totalReps = 0

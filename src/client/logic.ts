@@ -4,6 +4,7 @@
 import type { Plan, PlanItem } from '@shared/types'
 import { EXERCISES, EXERCISE_MAP, REST_DEFAULT, isTimed } from '@shared/exercises'
 import { pad, shiftDate, dateKey, shiftKey } from '@shared/date'
+import { t, tText } from './i18n'
 
 export { pad, shiftDate, dateKey, isTimed }
 
@@ -19,7 +20,8 @@ export function uid(prefix = 'x'): string {
 
 export function exLabel(id: string): string {
   const exercise = EXERCISE_MAP.get(id)
-  return exercise ? exercise.label || exercise.name : id
+  // 项目名存在数据里是中文（俯卧撑…），英文界面在展示层翻，不动存储值。
+  return exercise ? tText(exercise.label || exercise.name) : id
 }
 
 /** 计时项目（平板支撑）按 10 秒 ≈ 1 个当量折算，便于和按个数的项目一起统计。 */
@@ -29,12 +31,13 @@ export function repsOf(item: PlanItem): number {
 }
 
 export function itemSummary(item: PlanItem): string {
-  if (isTimed(item.exerciseId)) return `${item.duration || 0} 秒 × ${item.sets || 1} 组`
-  return `${item.reps || 0} 个 × ${item.sets || 1} 组`
+  const sets = item.sets || 1
+  if (isTimed(item.exerciseId)) return t('{duration} 秒 × {sets} 组', { duration: item.duration || 0, sets })
+  return t('{reps} 个 × {sets} 组', { reps: item.reps || 0, sets })
 }
 
 export function itemFeeling(item: PlanItem, done: boolean): string {
-  if (done) return `· ${item.feeling || '正常'}`
+  if (done) return `· ${tText(item.feeling || t('正常'))}`
   return ''
 }
 
@@ -70,7 +73,7 @@ export function planDone(plan: Plan | null | undefined): boolean {
 }
 
 export function blankItem(exerciseId = 'pushup'): PlanItem {
-  return { id: '', exerciseId, reps: 12, duration: 60, sets: 3, restSeconds: REST_DEFAULT, rest: REST_DEFAULT, feeling: '正常' }
+  return { id: '', exerciseId, reps: 12, duration: 60, sets: 3, restSeconds: REST_DEFAULT, rest: REST_DEFAULT, feeling: t('正常') }
 }
 
 /** 从今天往前数 N 天的日期键（旧的在前）。 */

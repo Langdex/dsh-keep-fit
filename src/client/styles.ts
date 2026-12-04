@@ -36,6 +36,7 @@ export const CSS = `
 .kf-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid transparent; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; text-decoration: none; }
 .kf-iconbtn:hover { opacity: 1; background: rgba(128, 128, 128, 0.16); }
 .kf-iconbtn:disabled { cursor: progress; opacity: 0.5; }
+.kf-langbtn { width: auto; min-width: 30px; padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .kf-spin { animation: kf-spin 0.9s linear infinite; }
 @keyframes kf-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .kf-sub { font-size: 12px; opacity: 0.65; }

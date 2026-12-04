@@ -9,8 +9,9 @@ import type { Plan, PlanItem, Template } from '@shared/types'
 import { dateKey } from '@shared/date'
 import { REST_DEFAULT } from '@shared/exercises'
 import { useAutoNotice, useStateSafe } from '../hooks'
-import { blankItem, itemTitle, planDone, planReps, planSets, uid } from '../logic'
+import { blankItem, itemTitle, planDone, planReps, uid } from '../logic'
 import { Btn, Empty, Field, ItemEditor, Msg } from '../components/basic'
+import { t } from '../i18n'
 
 export interface TodayViewProps {
   data: { plans: Plan[]; templates: Template[] }
@@ -34,7 +35,7 @@ export function TodayView(props: TodayViewProps) {
   const templates = data.templates || []
 
   const call = async (path: string, body: unknown, okText: string) => {
-    if (!savePlan) return { ok: false, message: '数据接口未就绪' }
+    if (!savePlan) return { ok: false, message: t('数据接口未就绪') }
     setBusy(true)
     try {
       const result = await savePlan(path, body, okText)
@@ -59,10 +60,10 @@ export function TodayView(props: TodayViewProps) {
   }
 
   const save = async () => {
-    const name = (draft.name || '').trim() || '今日训练'
+    const name = (draft.name || '').trim() || t('今日训练')
     const plan: Plan = { ...draft, id: draft.id || uid('plan'), date: draft.date || today, name, items: draft.items.length ? draft.items : [blankItem()] }
     plan.items = plan.items.map((item) => ({ ...item, id: item.id || uid('item'), restSeconds: Number((item as any).restSeconds ?? (item as any).rest) || REST_DEFAULT }))
-    const result = await call('plan.save', { plan }, `已保存「${name}」`)
+    const result = await call('plan.save', { plan }, t('已保存「{name}」', { name }))
     if (result.ok) setDraft(emptyDraft())
   }
 
@@ -70,14 +71,18 @@ export function TodayView(props: TodayViewProps) {
   // 所以这里先记住删之前是否已打卡，用来说明“记录也被清掉了 1 条”。
   const removePlan = async (plan: Plan) => {
     if (!savePlan) {
-      setMessage({ tone: 'err', text: '数据接口未就绪' })
+      setMessage({ tone: 'err', text: t('数据接口未就绪') })
       return
     }
     const hadLog = planDone(plan)
-    const name = plan.name || '训练'
+    const name = plan.name || t('训练')
     setBusy(true)
     try {
-      const result = await savePlan('plan.delete', { id: plan.id }, hadLog ? `已删除「${name}」，连它的 1 条打卡记录一起清掉` : '已删除该计划')
+      const result = await savePlan(
+        'plan.delete',
+        { id: plan.id },
+        hadLog ? t('已删除「{name}」，连它的 1 条打卡记录一起清掉', { name }) : t('已删除该计划'),
+      )
       setMessage({ tone: result.ok ? 'ok' : 'err', text: result.message })
       if (result.ok && onSaved) onSaved(result)
     } finally {
@@ -89,7 +94,7 @@ export function TodayView(props: TodayViewProps) {
     setDraft({
       id: '',
       date: today,
-      name: template.name || '今日训练',
+      name: template.name || t('今日训练'),
       note: template.note || '',
       templateId: template.id || '',
       done: false,
@@ -98,7 +103,7 @@ export function TodayView(props: TodayViewProps) {
       updatedAt: '',
       items: (template.items || []).map((item) => ({ ...item, id: uid('item') })),
     })
-    setMessage({ tone: 'ok', text: `已套用模板「${template.name}」，确认后点保存` })
+    setMessage({ tone: 'ok', text: t('已套用模板「{name}」，确认后点保存', { name: template.name }) })
   }
 
   return React.createElement(
@@ -110,9 +115,14 @@ export function TodayView(props: TodayViewProps) {
     React.createElement(
       'div',
       { className: 'kf-card' },
-      React.createElement('div', { className: 'kf-row kf-row-between' }, React.createElement('b', null, `今天（${today}）`), React.createElement('span', { className: 'kf-muted' }, `共 ${plans.length} 条`)),
+      React.createElement(
+        'div',
+        { className: 'kf-row kf-row-between' },
+        React.createElement('b', null, t('今天（{date}）', { date: today })),
+        React.createElement('span', { className: 'kf-muted' }, t('共 {n} 条', { n: plans.length })),
+      ),
       plans.length === 0
-        ? React.createElement(Empty, null, '今天还没有训练计划，先在下面新建一条')
+        ? React.createElement(Empty, null, t('今天还没有训练计划，先在下面新建一条'))
         : React.createElement(
             'div',
             { className: 'kf-list' },
@@ -123,24 +133,46 @@ export function TodayView(props: TodayViewProps) {
                 React.createElement(
                   'div',
                   { className: 'kf-row kf-row-between' },
-                  React.createElement('b', null, plan.name || '未命名训练'),
+                  React.createElement('b', null, plan.name || t('未命名训练')),
                   React.createElement(
                     'span',
                     { className: 'kf-row' },
-                    React.createElement('span', { className: 'kf-pill' }, planDone(plan) ? '已打卡' : '未打卡'),
-                    React.createElement('span', { className: 'kf-pill', title: `计时项目（平板支撑）按 10 秒 ≈ 1 个当量折算` }, `${planReps(plan)} 个当量`),
+                    React.createElement('span', { className: 'kf-pill' }, planDone(plan) ? t('已打卡') : t('未打卡')),
+                    React.createElement(
+                      'span',
+                      { className: 'kf-pill', title: t('计时项目（平板支撑）按 10 秒 ≈ 1 个当量折算') },
+                      t('{n} 个当量', { n: planReps(plan) }),
+                    ),
                   ),
                 ),
-                React.createElement('div', { className: 'kf-row' }, (plan.items || []).map((item, index) => React.createElement('span', { key: `${item.id || index}`, className: 'kf-pill', title: `${itemTitle(item, planDone(plan))}` }, itemTitle(item, planDone(plan))))),
+                React.createElement(
+                  'div',
+                  { className: 'kf-row' },
+                  (plan.items || []).map((item, index) =>
+                    React.createElement(
+                      'span',
+                      { key: `${item.id || index}`, className: 'kf-pill', title: `${itemTitle(item, planDone(plan))}` },
+                      itemTitle(item, planDone(plan)),
+                    ),
+                  ),
+                ),
                 plan.note ? React.createElement('div', { className: 'kf-muted' }, plan.note) : null,
                 React.createElement(
                   'div',
                   { className: 'kf-row' },
                   planDone(plan)
-                    ? React.createElement(Btn, { disabled: busy, onClick: () => void call('plan.cancel', { id: plan.id }, '已撤销打卡') }, '撤销打卡')
-                    : React.createElement(Btn, { kind: 'primary', disabled: busy, onClick: () => void call('plan.checkin', { id: plan.id }, `已完成「${plan.name || '训练'}」，已打卡`) }, '打卡'),
-                  React.createElement(Btn, { onClick: () => setDraft({ ...plan, items: (plan.items || []).map((item) => ({ ...item })) }) }, '编辑'),
-                  React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void removePlan(plan) }, '删除'),
+                    ? React.createElement(Btn, { disabled: busy, onClick: () => void call('plan.cancel', { id: plan.id }, t('已撤销打卡')) }, t('撤销打卡'))
+                    : React.createElement(
+                        Btn,
+                        {
+                          kind: 'primary',
+                          disabled: busy,
+                          onClick: () => void call('plan.checkin', { id: plan.id }, t('已完成「{name}」，已打卡', { name: plan.name || t('训练') })),
+                        },
+                        t('打卡'),
+                      ),
+                  React.createElement(Btn, { onClick: () => setDraft({ ...plan, items: (plan.items || []).map((item) => ({ ...item })) }) }, t('编辑')),
+                  React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void removePlan(plan) }, t('删除')),
                 ),
               ),
             ),
@@ -151,8 +183,26 @@ export function TodayView(props: TodayViewProps) {
     React.createElement(
       'div',
       { className: 'kf-card' },
-      React.createElement('div', { className: 'kf-row kf-row-between' }, React.createElement('b', null, draft.id ? '编辑训练计划' : '新建训练计划'), templates.length ? React.createElement('span', { className: 'kf-muted' }, '可从模板套用：' + templates.map((template) => template.name).join('、')) : null),
-      React.createElement('div', { className: 'kf-row' }, React.createElement(Field, { label: '名称' }, React.createElement('input', { className: 'kf-input', placeholder: '例如：晨练、胸腿日', value: draft.name, onChange: (event: any) => setDraft({ ...draft, name: event.target.value }) }))),
+      React.createElement(
+        'div',
+        { className: 'kf-row kf-row-between' },
+        React.createElement('b', null, draft.id ? t('编辑训练计划') : t('新建训练计划')),
+        templates.length ? React.createElement('span', { className: 'kf-muted' }, t('可从模板套用：') + templates.map((template) => template.name).join('、')) : null,
+      ),
+      React.createElement(
+        'div',
+        { className: 'kf-row' },
+        React.createElement(
+          Field,
+          { label: t('名称') },
+          React.createElement('input', {
+            className: 'kf-input',
+            placeholder: t('例如：晨练、胸腿日'),
+            value: draft.name,
+            onChange: (event: any) => setDraft({ ...draft, name: event.target.value }),
+          }),
+        ),
+      ),
       React.createElement(
         'div',
         { className: 'kf-list' },
@@ -161,11 +211,11 @@ export function TodayView(props: TodayViewProps) {
       React.createElement(
         'div',
         { className: 'kf-row' },
-        React.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, '＋ 添加训练项目'),
-        React.createElement(Btn, { kind: 'primary', disabled: busy, onClick: () => void save() }, draft.id ? '保存修改' : '保存计划'),
-        draft.id ? React.createElement(Btn, { onClick: () => setDraft(emptyDraft()) }, '取消编辑') : null,
+        React.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, t('＋ 添加训练项目')),
+        React.createElement(Btn, { kind: 'primary', disabled: busy, onClick: () => void save() }, draft.id ? t('保存修改') : t('保存计划')),
+        draft.id ? React.createElement(Btn, { onClick: () => setDraft(emptyDraft()) }, t('取消编辑')) : null,
         templates.length ? React.createElement('span', { className: 'kf-grow' }) : null,
-        templates.map((template) => React.createElement(Btn, { key: template.id, onClick: () => useTemplate(template) }, `套用「${template.name}」`)),
+        templates.map((template) => React.createElement(Btn, { key: template.id, onClick: () => useTemplate(template) }, t('套用「{name}」', { name: template.name }))),
       ),
     ),
   )

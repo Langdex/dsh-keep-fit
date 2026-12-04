@@ -11,6 +11,8 @@ import {
   text,
 } from '../shared/normalize'
 import { dateKey, shiftKey, weekStart } from '../shared/date'
+import { DEFAULT_LOCALE, isLocale, normalizePreference, scopeLabel, tr } from '../shared/i18n'
+import type { Locale } from '../shared/i18n'
 import { nowDateKey, nowIso } from '../shared/time'
 import { buildExportStats, renderMarkdown } from './markdown'
 import { launchReveal } from './reveal'
@@ -57,13 +59,18 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
   const { store, dataDir, dataFile, revealScript, meta } = deps
   const withData = store.withData
 
-  const markdownOptions = {
+  /**
+   * 导出用的公共选项。报告语言跟着插件设置走：宿主不知道平台界面语言，
+   * 所以「跟随平台」在宿主侧就是中文（客户端已经把那一次选择存成了 zh-CN/en）。
+   */
+  const markdownOptions = (locale: Locale) => ({
     exercises: EXERCISES,
     restDefault: 120,
+    locale,
     num: (value: unknown, min: number, max: number) => num(value, min, max),
     weekStart: (key: string) => weekStart(key),
     shiftKey: (key: string, delta: number) => shiftKey(key, delta),
-  }
+  })
 
   return {
     /** 一次拿全量：前端首屏用。 */
@@ -90,6 +97,19 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
         return data
       })
       return { ok: true, id }
+    },
+
+    /**
+     * 界面语言偏好：存在插件自己的数据文件里（`settings.locale`）。
+     * '' = 跟随平台语言；前端保存后 mutate 会立刻 refresh，所以切换是即时生效的。
+     */
+    async 'settings.save'(body) {
+      const locale = normalizePreference(body && body.locale)
+      await withData((data) => {
+        data.settings = { locale }
+        return data
+      })
+      return { ok: true, settings: { locale } }
     },
 
     async 'plan.save'(body) {
@@ -126,12 +146,16 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
       const planId = text(body.id, 80) || text(body.planId, 80)
       if (!planId) return { ok: false, error: 'missing-id' }
       const feasibility = await withData<KeepFitData>()
+      // 报错文案按插件里存的语言走：英文界面不该弹出中文提示。
+      const savedLocale = feasibility.settings && feasibility.settings.locale
+      const locale: Locale = isLocale(savedLocale) ? (savedLocale as Locale) : DEFAULT_LOCALE
+      const planMissing = tr(locale, '计划不存在')
       const found = feasibility.plans.find((item: Plan) => item.id === planId)
-      if (!found) throw Object.assign(new Error('计划不存在'), { status: 404, code: 'plan-not-found' })
+      if (!found) throw Object.assign(new Error(planMissing), { status: 404, code: 'plan-not-found' })
       let record: Log | undefined
       const plan = await withData<KeepFitData>((data) => {
         const target = data.plans.find((item) => item.id === planId)
-        if (!target) throw Object.assign(new Error('计划不存在'), { status: 404, code: 'plan-not-found' })
+        if (!target) throw Object.assign(new Error(planMissing), { status: 404, code: 'plan-not-found' })
         const now = nowIso()
         target.done = true
         target.doneAt = now
@@ -207,11 +231,17 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
       const byExercise = q.by === 'exercise' || q.by === 'item'
       const anchor = q.anchor && /^\d{4}-\d{2}-\d{2}$/.test(q.anchor) ? q.anchor : nowDateKey()
       const data = await withData()
-      const result = { ...buildExportStats(normalizeData(data), scope, anchor, markdownOptions), byExercise }
-      const markdown = renderMarkdown(result, markdownOptions)
+      const normalized = normalizeData(data)
+      const saved: any = normalized.settings && normalized.settings.locale
+      const reportLocale: Locale = isLocale(saved) ? saved : DEFAULT_LOCALE
+      const options = markdownOptions(reportLocale)
+      const result = { ...buildExportStats(normalized, scope, anchor, options), byExercise }
+      const markdown = renderMarkdown(result, options)
+      const label = scopeLabel(reportLocale, scope, byExercise)
       const filename =
-        '健身打卡-' +
-        (byExercise ? '按训练项目' : scope) +
+        tr(reportLocale, '健身打卡') +
+        '-' +
+        label +
         '-' +
         result.from +
         (result.from === result.to ? '' : '_' + result.to) +
@@ -245,7 +275,9 @@ export function createRoutes(deps: RouteDeps): Record<string, Handler> {
      * 没网/被限流/仓库还没打 tag 都正常返回，由前端决定怎么提示。
      */
     async 'update.check'() {
-      return checkUpdate(meta.repository, meta.version)
+      const normalized = normalizeData(await withData())
+      const saved: any = normalized.settings && normalized.settings.locale
+      return checkUpdate(meta.repository, meta.version, isLocale(saved) ? saved : DEFAULT_LOCALE)
     },
   }
 }

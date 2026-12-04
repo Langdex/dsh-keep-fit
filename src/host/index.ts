@@ -1,7 +1,7 @@
 import { nowIso } from '../shared/time'
 import * as path from 'node:path'
 import { readFileSync } from 'node:fs'
-import { createIconReader, isTrustedLocalRequest, parseJsonBody, readBody, sendJson } from './http'
+import { createIconReader, connectionRejection, isTrustedLocalRequest, parseJsonBody, readBody, sendJson } from './http'
 import { createRoutes } from './routes'
 import { DATA_FILE, createCapabilities, resourcesDirOf, resolveDataDir, windowsPath } from './storage'
 import { REVEAL_PS1_NAME, moduleDir } from './reveal'
@@ -13,11 +13,14 @@ import { fallbackMeta, readPluginMeta } from './update'
  * 只做三件事：
  *   1. 把打卡数据（计划 / 模板 / 记录）落到 $DSH_HOME/dsh-keep-fit/dsh-keep-fit.json；
  *   2. 在 Web 载体上挂一个插件独占的同源路由 /dsh-keep-fit-api/*，面板直接 fetch；
- *   3. 路由自带门禁：只接受本机回环地址 + 应用自己的页面（file://、应用 Origin），
- *      其它 Host / Origin 一律 401。
+ *   3. 路由自带两道门禁：
+ *      - 本机同源：Host 必须是回环地址，带 Origin 时必须与 Host 一致（挡 DNS rebinding）；
+ *      - 连接层准入：浏览器发起的请求再走一遍 DSH 的 ctx.connection.requestRejection
+ *        （Host/Origin 检查 + 浏览器令牌）。老版本 DSH 没有 connection 服务时自动跳过，
+ *        只留本机同源门禁，所以 engines.dsh 仍可标 >=0.2.0。
  *
- * 专用路由必须自己验门禁：DSH 用连接层的 requestRejection 保护它自己的路由，
- * 那套凭据只发给 DSH 自己渲染的页面，插件页面拿不到，也不应去借用。
+ * 本机 CLI（curl、tools/ 下的自检脚本）不带 Origin / Sec-Fetch-*，不走连接层，
+ * 否则这些调试通道会因为没有浏览器令牌而全部 401。
  *
  * 本文件只负责“把零件接起来”：路由表在 routes.ts，数据读写与队列在 storage.ts，
  * 统计与 Markdown 在 stats.ts / markdown.ts，资源管理器在 reveal.ts。
@@ -88,8 +91,17 @@ export function apply(ctx: any): void {
         path: ROUTE_SEGMENT,
         handler: async (req: any, res: any) => {
           try {
-            if (!isTrustedLocalRequest(req)) {
-              sendJson(res, 401, { ok: false, error: 'forbidden-origin' })
+            const trust = isTrustedLocalRequest(req)
+            if (!trust.ok) {
+              sendJson(res, 401, { ok: false, error: 'forbidden-origin', detail: trust.reason })
+              return
+            }
+            // 浏览器页面发来的请求，再交给 DSH 连接层验一次凭据；
+            // connection 服务不存在（老版本 DSH）时这一步自动跳过。
+            const connection = typeof ctx.get === 'function' ? ctx.get('connection') : undefined
+            const rejected = connectionRejection(connection, (req.headers ?? {}) as Record<string, unknown>)
+            if (rejected) {
+              sendJson(res, rejected, { ok: false, error: 'forbidden-connection' })
               return
             }
             const url = new URL(req.url ?? '/', 'http://localhost')

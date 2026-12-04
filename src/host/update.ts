@@ -11,6 +11,8 @@
  */
 
 import { nowIso } from '../shared/time'
+import { DEFAULT_LOCALE, isLocale, tr } from '../shared/i18n'
+import type { Locale } from '../shared/i18n'
 
 export interface PluginMeta {
   name: string
@@ -110,25 +112,26 @@ export function pickLatest(tags: string[]): string {
  * - 没网、超时、仓库不存在、被限流，都返回 ok:false + error，不抛给上层；
  * - 仓库还没有 tag（刚建的空仓库）返回 ok:true + latest:''，表示“没有可比的版本”。
  */
-export async function checkUpdate(repo: string, current: string, timeoutMs = 8000): Promise<UpdateResult> {
+export async function checkUpdate(repo: string, current: string, locale: Locale = DEFAULT_LOCALE, timeoutMs = 8000): Promise<UpdateResult> {
+  const t = (text: string, params?: Record<string, string | number>) => tr(isLocale(locale) ? locale : DEFAULT_LOCALE, text, params)
   const url = `https://github.com/${repo}/releases`
   const base: UpdateResult = { ok: false, current, latest: '', hasUpdate: false, url, checkedAt: nowIso() }
-  if (!repo) return { ...base, error: '没有配置仓库地址' }
+  if (!repo) return { ...base, error: t('没有配置仓库地址') }
   try {
     const response = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, {
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'dsh-keep-fit-update-check' },
       signal: AbortSignal.timeout(timeoutMs),
     })
-    if (response.status === 404) return { ...base, error: '仓库不存在或还是私有的' }
-    if (response.status === 403) return { ...base, error: 'GitHub 接口限流了，过一会儿再试' }
-    if (!response.ok) return { ...base, error: `GitHub 返回 HTTP ${response.status}` }
+    if (response.status === 404) return { ...base, error: t('仓库不存在或还是私有的') }
+    if (response.status === 403) return { ...base, error: t('GitHub 接口限流了，过一会儿再试') }
+    if (!response.ok) return { ...base, error: t('GitHub 返回 HTTP {status}', { status: response.status }) }
     const list = (await response.json()) as Array<{ name?: string }>
     if (!Array.isArray(list) || list.length === 0) return { ...base, ok: true, latest: '' }
     const latest = pickLatest(list.map((item) => String(item?.name || '')))
     if (!latest) return { ...base, ok: true, latest: '' }
     return { ...base, ok: true, latest, hasUpdate: compareVersion(latest, current) > 0 }
   } catch (error: any) {
-    const message = error && error.name === 'TimeoutError' ? '连 GitHub 超时了' : String((error && error.message) || error)
+    const message = error && error.name === 'TimeoutError' ? t('连 GitHub 超时了') : String((error && error.message) || error)
     return { ...base, error: message }
   }
 }

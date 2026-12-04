@@ -25,7 +25,7 @@ DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周
 - **数据**：全部存在本地一个 JSON 文件里，不联网
   - Windows：`C:\Users\<用户名>\.dsh\dsh-keep-fit\dsh-keep-fit.json`
   - 其它系统：`~/.dsh/dsh-keep-fit/dsh-keep-fit.json`（可用环境变量 `DSH_HOME` 改变根目录）
-- **接口**：插件自己注册 `/dsh-keep-fit-api`（仅回环地址可访问）
+- **接口**：插件自己注册 `/dsh-keep-fit-api`，自己守两道门禁：Host 必须是回环地址且 Origin 与 Host 一致（挡 DNS rebinding / CSRF），浏览器发起的请求再走一遍 DSH 连接层的 `ctx.connection.requestRejection`（Host/Origin 检查 + 浏览器令牌）；本机 curl 与自检脚本不带 Origin，只受第一道约束，所以调试通道不会被令牌挡住
   - `state`、`data.normalize`、`data.reveal`
   - `template.save` / `template.delete`
   - `plan.save` / `plan.delete` / `plan.checkin` / `plan.cancel`
@@ -42,6 +42,20 @@ DeepSeek Harness（DSH）插件：每日训练计划、模板复用、按日/周
 
 ---
 
+## 界面语言
+
+插件内置中文与英文两套文案，切换按钮在面板顶部信息条的右侧（显示的是「要切过去的语言」：中文界面显示 `English`，英文界面显示 `中文`）。
+
+语言按这三步决定，前一步有值就不再看后一步：
+
+1. **插件内设置**：点顶部按钮切换，选择存进数据文件的 `settings.locale`（`zh-CN` / `en`）。
+2. **跟随平台语言**：`settings.locale` 为空串时，按平台界面语言判断（`<html lang>` 或 `navigator.language`，`en*` 走英文）。
+3. **默认中文**：都拿不到时用中文。
+
+切换后立即生效：`settings.save` 写盘后 store 会重新拉一次数据，并在渲染前把模块级语言改成新值，所以不需要刷新页面。导出的 Markdown 报告也跟随这个设置——宿主进程拿不到平台界面语言，所以「跟随平台」在报告里表现为中文。
+
+文案用「中文原文当 key」的 gettext 式词条（`src/shared/i18n.ts`），漏写英文条目时会安静地回落中文，因此 `node tools/i18n-check.mjs` 会把「源码里有、词典里没有」当成构建期错误。
+
 ## 一、项目结构
 
 源码用 TypeScript 写，构建产物才是插件真正加载的 JS。
@@ -57,6 +71,7 @@ dsh-keep-fit/
 ├─ build.mjs          ← 构建脚本（esbuild 打包）
 ├─ build.bat          ← Windows 一键构建（双击即可）
 ├─ cordis.patch.yml   ← 仓库根的 bundle 补丁（插件市场按仓库根清单识别）
+├─ docs/              ← 发布流程（RELEASE.md）与市场条目副本（marketplace.yml）
 ├─ screenshots.json   ← 插件市场界面截图清单
 ├─ tsconfig.json      ← 类型检查配置
 ├─ package.json       ← 仓库根清单：开发依赖 + dsh.bundle + 指向 scripts/ 的入口
@@ -74,7 +89,9 @@ src/
 │   ├─ types.ts        所有数据类型定义（Plan / Log / StatsResult …）
 │   ├─ exercises.ts    训练项目表、固定 ID、PANEL_ID
 │   ├─ normalize.ts    数据归一化：脏数据、旧字段名的兜底
-│   └─ date.ts         日期键、周/月起点、日期序列
+│   ├─ date.ts         日期键、周/月起点、日期序列
+│   ├─ time.ts         UTC+8 取时与格式化（唯一的取时出口）
+│   └─ i18n.ts         中英词条（中文原文当 key）、语言判定与 t() 的纯实现
 │
 ├─ host/              后端：跑在 DSH 主进程（Node）
 │   ├─ index.ts        插件入口 apply()，注册 /dsh-keep-fit-api 路由
@@ -93,6 +110,7 @@ src/
 │   ├─ hooks.ts        useStore 等 hooks
 │   ├─ shell.ts        面板外壳：顶部信息条 + 四个标签页
 │   ├─ PanelIcon.ts    哑铃图标（侧栏入口与面板顶部共用同一段 path）
+│   ├─ i18n.ts         当前界面语言：平台语言探测、setLocale、t()/tText()
 │   ├─ styles.ts       插件全部 CSS
 │   ├─ logic.ts        打卡相关的纯函数（当量换算、草稿生成…）
 │   ├─ stats.ts        前端统计聚合
@@ -118,6 +136,9 @@ src/
 | `client-compat.mjs` | 静态检查构建产物是否符合宿主契约（普通脚本、无顶层 import、不在顶层解析 React、`slots.inject` 传字符串…） | 无 |
 | `render-check.mjs` | 用假 React 真渲染各视图，抓「组件里直接调 fetch」这类退化 | 无 |
 | `notice-check.mjs` | 用假时钟验证「检查更新」的提示条 5 秒后自动消失、连点只保留最新计时 | 无 |
+| `i18n-check.mjs` | 扫源码里的中文文案，断言中英词典没有漏翻，并验证插值/回落/语言归一 | 无 |
+| `gate-check.mjs` | 用假请求头验证两道门禁：本机同源检查（回环 Host、Origin 一致、cross-site 拒绝）与连接层准入（放行/401/403/异常按拒绝/无 connection 时回退），并断言 `index.ts` 确实调了 `connectionRejection` | 无 |
+| `release-check.mjs` | 发版清单体检：两处 `package.json` 的版本号/包名/`engines.dsh` 是否一致、peer 范围能不能匹配 0.2.x（含预发布）、CHANGELOG 与 tag 是否就位（`--release` 时严格） | 无 |
 | `norm-check.mjs` | 归一化函数对脏数据的容错 | 无 |
 | `host-check.mjs` | 后端各接口的单元级验证（临时目录里读写；不调 `data.reveal`，避免自检弹出资源管理器） | 无 |
 | `link-check.mjs` | 在线检查插件路由是否正常（`node tools/link-check.mjs <端口>`） | 需要 DSH 在跑 |
@@ -142,7 +163,7 @@ src/
 1. 缺依赖就自动 `npm install`
 2. `tsc --noEmit` 类型检查（不产出文件，只报错）
 3. `node build.mjs` 打包到 `scripts/`
-4. 跑 `probe` + `client-compat` + `notice-check` 自检
+4. 跑 `probe` + `client-compat` + `notice-check` + `i18n-check` + `gate-check` + `release-check` 自检
 
 看到「构建完成」即成功。
 

@@ -1,6 +1,7 @@
 import { EXERCISE_IDS, EXERCISES, REST_DEFAULT } from './exercises'
 import { safeDateKey } from './date'
 import { nowIso } from './time'
+import { normalizePreference } from './i18n'
 import type { KeepFitData, Log, Plan, PlanItem, Template } from './types'
 
 /**
@@ -36,7 +37,14 @@ export function newId(prefix: string): string {
 }
 
 export function emptyData(recoveredFrom = ''): KeepFitData {
-  const data: KeepFitData = { version: DATA_VERSION, templates: [], plans: [], logs: [] }
+  const data: KeepFitData = {
+    version: DATA_VERSION,
+    // '' = 跟随平台语言；这里不给默认中文，否则「跟随平台」永远轮不到。
+    settings: { locale: '' },
+    templates: [],
+    plans: [],
+    logs: [],
+  }
   if (recoveredFrom) data.recoveredFrom = recoveredFrom
   return data
 }
@@ -65,7 +73,9 @@ export function normalizeTemplate(raw: any, options: NormalizeOptions = {}): Tem
   const now = nowIso()
   return {
     id: typeof raw?.id === 'string' && raw.id ? raw.id : newId('tpl'),
-    name: text(raw?.name, 60) || '未命名模板',
+    // 名字留空，由界面按当前语言补「未命名模板」之类的占位；
+    // 存成中文就会在英文界面里露出来。
+    name: text(raw?.name, 60) || '',
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     createdAt: typeof raw?.createdAt === 'string' ? raw.createdAt : now,
@@ -80,7 +90,7 @@ export function normalizePlan(raw: any, options: NormalizeOptions = {}): Plan {
   return {
     id: typeof raw?.id === 'string' && raw.id ? raw.id : newId('plan'),
     date: safeDateKey(raw?.date),
-    name: text(raw?.name, 60) || '今日训练',
+    name: text(raw?.name, 60) || '',
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     templateId: typeof raw?.templateId === 'string' ? raw.templateId : '',
@@ -97,7 +107,7 @@ export function normalizeLog(raw: any): Log {
     id: typeof raw?.id === 'string' && raw.id ? raw.id : newId('log'),
     date: safeDateKey(raw?.date),
     planId: text(raw?.planId, 80),
-    planName: text(raw?.planName, 60) || '训练',
+    planName: text(raw?.planName, 60) || '',
     items: normalizeItems(raw?.items),
     note: text(raw?.note, 300),
     checkinAt: typeof raw?.checkinAt === 'string' ? raw.checkinAt : now,
@@ -107,6 +117,7 @@ export function normalizeLog(raw: any): Log {
 export function normalizeData(raw: any, options: NormalizeOptions = {}): KeepFitData {
   const data = emptyData()
   if (!raw || typeof raw !== 'object') return data
+  data.settings = { locale: normalizePreference(raw.settings && raw.settings.locale) }
   if (Array.isArray(raw.templates)) data.templates = raw.templates.slice(0, 200).map((item: any) => normalizeTemplate(item, options))
   if (Array.isArray(raw.plans)) data.plans = raw.plans.slice(-3000).map((item: any) => normalizePlan(item, options))
   if (Array.isArray(raw.logs)) data.logs = raw.logs.slice(-20000).map(normalizeLog)

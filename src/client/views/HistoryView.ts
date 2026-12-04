@@ -13,6 +13,7 @@ import { EXERCISE_MAP } from '@shared/exercises'
 import { useAutoNotice, useStateSafe } from '../hooks'
 import { Btn, Empty, Msg } from '../components/basic'
 import { itemTitle } from '../logic'
+import { t } from '../i18n'
 
 export interface HistoryViewProps {
   data: { logs: Log[] }
@@ -46,15 +47,15 @@ export function HistoryView(props: HistoryViewProps) {
 
   const clearHistory = async () => {
     if (!mutate) {
-      setMessage({ tone: 'err', text: '数据接口未就绪' })
+      setMessage({ tone: 'err', text: t('数据接口未就绪') })
       return
     }
     setBusy(true)
     try {
-      const result = await mutate('history.clear', {}, '已清空历史记录')
+      const result = await mutate('history.clear', {}, t('已清空历史记录'))
       if (result.ok) {
         setClearedAt(Date.now())
-        setMessage({ tone: 'ok', text: '历史记录和统计已经一起清空' })
+        setMessage({ tone: 'ok', text: t('历史记录和统计已经一起清空') })
         setConfirming(false)
         if (onChanged) onChanged()
       } else {
@@ -67,16 +68,16 @@ export function HistoryView(props: HistoryViewProps) {
 
   const revealFile = async () => {
     if (!fetchJson) {
-      setMessage({ tone: 'err', text: '数据接口未就绪' })
+      setMessage({ tone: 'err', text: t('数据接口未就绪') })
       return
     }
     setBusy(true)
     try {
       const payload = await fetchJson<{ launched?: boolean; error?: string; path?: string }>('data.reveal', {})
-      if (payload.launched !== true) throw new Error(payload.error || '没能启动文件管理器')
-      setMessage({ tone: 'ok', text: `已在文件管理器中打开所在目录并选中 dsh-keep-fit.json：${payload.path || ''}` })
+      if (payload.launched !== true) throw new Error(payload.error || t('没能启动文件管理器'))
+      setMessage({ tone: 'ok', text: t('已在文件管理器中打开所在目录并选中 dsh-keep-fit.json：{path}', { path: payload.path || '' }) })
     } catch (error) {
-      setMessage({ tone: 'err', text: `打开文件失败：${(error as Error).message || String(error)}` })
+      setMessage({ tone: 'err', text: t('打开文件失败：{msg}', { msg: (error as Error).message || String(error) }) })
     } finally {
       setBusy(false)
     }
@@ -93,21 +94,21 @@ export function HistoryView(props: HistoryViewProps) {
       React.createElement(
         'div',
         { className: 'kf-row kf-row-between' },
-        React.createElement('b', null, `训练历史 （${logs.length}）`),
+        React.createElement('b', null, t('训练历史 （{n}）', { n: logs.length })),
         React.createElement(
           'span',
           { className: 'kf-row' },
-          React.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: '在文件管理器中定位 dsh-keep-fit.json' }, '打开文件'),
+          React.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: t('在文件管理器中定位 dsh-keep-fit.json') }, t('打开文件')),
           confirming
-            ? React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void clearHistory() }, '确认清空')
-            : React.createElement(Btn, { kind: 'danger', disabled: busy || empty, onClick: () => setConfirming(true) }, '删除历史'),
-          confirming ? React.createElement(Btn, { onClick: () => setConfirming(false) }, '取消') : null,
+            ? React.createElement(Btn, { kind: 'danger', disabled: busy, onClick: () => void clearHistory() }, t('确认清空'))
+            : React.createElement(Btn, { kind: 'danger', disabled: busy || empty, onClick: () => setConfirming(true) }, t('删除历史')),
+          confirming ? React.createElement(Btn, { onClick: () => setConfirming(false) }, t('取消')) : null,
         ),
       ),
       React.createElement(Msg, { tone: message ? message.tone : 'ok' }, message ? message.text : ''),
-      confirming ? React.createElement('div', { className: 'kf-hint' }, '将删除所有历史训练记录（包括已打卡和未打卡的计划记录），统计数字会同步归零；计划模板不受影响。') : null,
+      confirming ? React.createElement('div', { className: 'kf-hint' }, t('将删除所有历史训练记录（包括已打卡和未打卡的计划记录），统计数字会同步归零；计划模板不受影响。')) : null,
       empty
-        ? React.createElement(Empty, null, '还没有训练记录，去「今日计划」打卡一次看看')
+        ? React.createElement(Empty, null, t('还没有训练记录，去「今日计划」打卡一次看看'))
         : React.createElement(
             'div',
             { className: 'kf-list' },
@@ -122,11 +123,15 @@ export function HistoryView(props: HistoryViewProps) {
                   React.createElement(
                     'div',
                     { className: 'kf-row kf-row-between' },
-                    React.createElement('b', null, `${log.date || dateKey()} ${log.planName || '训练'}`),
-                    React.createElement('span', { className: 'kf-muted' }, log.checkinAt ? `打卡时间 ${formatTime(log.checkinAt)}` : ''),
+                    React.createElement('b', null, `${log.date || dateKey()} ${log.planName || t('训练')}`),
+                    React.createElement('span', { className: 'kf-muted' }, log.checkinAt ? t('打卡时间 {time}', { time: formatTime(log.checkinAt) }) : ''),
                   ),
-                  React.createElement('div', { className: 'kf-row' }, logItems(log).map((title, index) => React.createElement('span', { key: `${title}-${index}`, className: 'kf-pill' }, title))),
-                  React.createElement('span', { className: 'kf-muted' }, `合计约 ${itemsReps(log)} 个当量`),
+                  React.createElement(
+                    'div',
+                    { className: 'kf-row' },
+                    logItems(log).map((title, index) => React.createElement('span', { key: `${title}-${index}`, className: 'kf-pill' }, title)),
+                  ),
+                  React.createElement('span', { className: 'kf-muted' }, t('合计约 {n} 个当量', { n: itemsReps(log) })),
                 ),
               ),
           ),

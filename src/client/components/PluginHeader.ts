@@ -8,6 +8,7 @@
  */
 import React from 'react'
 import { useAutoNotice, useStateSafe, useEffectSafe } from '../hooks'
+import { t, tText } from '../i18n'
 
 
 export interface PluginMeta {
@@ -57,6 +58,9 @@ export interface PluginHeaderProps {
   title: string
   subtitle?: string
   fetchJson?: <T = any>(path: string, body?: unknown) => Promise<T>
+  /** 切换按钮上显示的文字（点一下切到那个语言） */
+  localeLabel?: string
+  onToggleLocale?: () => void
 }
 
 export function PluginHeader(props: PluginHeaderProps) {
@@ -117,7 +121,7 @@ export function PluginHeader(props: PluginHeaderProps) {
             {
               type: 'button',
               className: 'kf-pkg',
-              title: '查看插件详情',
+              title: t('查看插件详情'),
               onClick: () => setAbout(true),
             },
             pkg,
@@ -126,14 +130,30 @@ export function PluginHeader(props: PluginHeaderProps) {
       React.createElement(
         'div',
         { className: 'kf-headline-actions' },
+        // 语言切换放在最左，跟右侧「刷新 / 仓库」两个图标分开放，避免误点。
+        props.onToggleLocale
+          ? React.createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'kf-iconbtn kf-langbtn',
+                title: t('切换界面语言'),
+                'aria-label': t('切换界面语言'),
+                onClick: () => {
+                  if (props.onToggleLocale) props.onToggleLocale()
+                },
+              },
+              props.localeLabel || 'EN',
+            )
+          : null,
         React.createElement(
           'button',
-          { type: 'button', className: 'kf-iconbtn', title: '检查更新', 'aria-label': '检查更新', disabled: checking, onClick: () => void check() },
+          { type: 'button', className: 'kf-iconbtn', title: t('检查更新'), 'aria-label': t('检查更新'), disabled: checking, onClick: () => void check() },
           React.createElement(SvgIcon, { path: ICON_REFRESH, spin: checking }),
         ),
         React.createElement(
           'a',
-          { className: 'kf-iconbtn', title: '打开 GitHub 仓库', 'aria-label': '打开 GitHub 仓库', href: repoUrl, target: '_blank', rel: 'noreferrer noopener' },
+          { className: 'kf-iconbtn', title: t('打开 GitHub 仓库'), 'aria-label': t('打开 GitHub 仓库'), href: repoUrl, target: '_blank', rel: 'noreferrer noopener' },
           React.createElement(SvgIcon, { path: ICON_GITHUB }),
         ),
       ),
@@ -144,14 +164,14 @@ export function PluginHeader(props: PluginHeaderProps) {
           'div',
           { className: 'kf-update', 'data-tone': result.error ? 'warn' : result.hasUpdate ? 'new' : 'ok' },
           result.error
-            ? `检查更新失败：${result.error}`
+            ? t('检查更新失败：{msg}', { msg: result.error })
             : !result.latest
-              ? '仓库还没有发布版本（没有 tag）'
+              ? t('仓库还没有发布版本（没有 tag）')
               : result.hasUpdate
-                ? `发现新版本 v${result.latest}（当前 v${result.current}）· 去 Releases 下载`
-                : `已是最新版本 v${result.current}`,
+                ? t('发现新版本 v{latest}（当前 v{current}）· 去 Releases 下载', { latest: result.latest, current: result.current })
+                : t('已是最新版本 v{current}', { current: result.current }),
           result.hasUpdate && result.url
-            ? React.createElement('a', { className: 'kf-link', href: result.url, target: '_blank', rel: 'noreferrer noopener' }, '打开 Releases')
+            ? React.createElement('a', { className: 'kf-link', href: result.url, target: '_blank', rel: 'noreferrer noopener' }, t('打开 Releases'))
             : null,
           React.createElement(
             'button',
@@ -160,11 +180,11 @@ export function PluginHeader(props: PluginHeaderProps) {
               className: 'kf-link',
               onClick: () => setResult(null),
             },
-            '关闭',
+            t('关闭'),
           ),
         )
       : null,
-    failed ? React.createElement('div', { className: 'kf-update', 'data-tone': 'warn' }, `检查更新失败：${failed}`) : null,
+    failed ? React.createElement('div', { className: 'kf-update', 'data-tone': 'warn' }, t('检查更新失败：{msg}', { msg: failed })) : null,
     about && meta ? React.createElement(AboutDialog, { meta, icon: props.icon, title: props.title, onClose: () => setAbout(false) }) : null,
   )
 }
@@ -194,17 +214,17 @@ export function AboutDialog(props: AboutDialogProps) {
   }, [props.onClose])
 
   const rows: Array<[string, React.ReactNode]> = [
-    ['包名', React.createElement('code', { className: 'kf-mono' }, meta.name)],
+    [t('包名'), React.createElement('code', { className: 'kf-mono' }, meta.name)],
     [
-      'GitHub 仓库',
+      t('GitHub 仓库'),
       React.createElement(
         'a',
         { className: 'kf-link', href: `https://github.com/${meta.repository}`, target: '_blank', rel: 'noreferrer noopener' },
         meta.repository,
       ),
     ],
-    ['版本', `v${meta.version}`],
-    ['许可', meta.license],
+    [t('版本'), `v${meta.version}`],
+    [t('许可'), meta.license],
   ]
 
   // 点遮罩关闭；点卡片本身不关（stopPropagation）。
@@ -213,12 +233,12 @@ export function AboutDialog(props: AboutDialogProps) {
     { className: 'kf-mask', onClick: () => props.onClose(), role: 'presentation' },
     React.createElement(
       'div',
-      { className: 'kf-about', role: 'dialog', 'aria-label': '关于', onClick: (event: any) => event.stopPropagation() },
+      { className: 'kf-about', role: 'dialog', 'aria-label': t('关于'), onClick: (event: any) => event.stopPropagation() },
       React.createElement(
         'div',
         { className: 'kf-about-head' },
-        React.createElement('span', {}, '关于'),
-        React.createElement('button', { type: 'button', className: 'kf-about-close', 'aria-label': '关闭', onClick: () => props.onClose() }, '×'),
+        React.createElement('span', {}, t('关于')),
+        React.createElement('button', { type: 'button', className: 'kf-about-close', 'aria-label': t('关闭'), onClick: () => props.onClose() }, '×'),
       ),
       React.createElement(
         'div',
@@ -226,7 +246,8 @@ export function AboutDialog(props: AboutDialogProps) {
         props.icon ? React.createElement('span', { className: 'kf-about-logo' }, props.icon) : null,
         React.createElement('div', { className: 'kf-about-name' }, props.title),
         React.createElement('span', { className: 'kf-badge' }, `v${meta.version}`),
-        meta.description ? React.createElement('p', { className: 'kf-about-desc' }, meta.description) : null,
+        // 描述来自 package.json（数据，不是界面写死的文案），过一遍 tText：词条里有就翻，没有就照原样显示
+        meta.description ? React.createElement('p', { className: 'kf-about-desc' }, tText(meta.description)) : null,
         React.createElement(
           'dl',
           { className: 'kf-about-list' },

@@ -13,6 +13,7 @@ import { AboutDialog, PluginHeader } from './components/PluginHeader'
 import { useStyle } from './styles'
 import { PanelView } from './shell'
 import { PanelIcon } from './PanelIcon'
+import { platformLocale, setLocale, t } from './i18n'
 
 /** 宿主注入的能力（inject 声明的三个）。 */
 export const inject = ['slots', 'locale', 'layout'] as const
@@ -104,22 +105,19 @@ export function apply(ctx: any): void {
     return
   }
 
+  // 首屏先按平台语言出文案，等 /state 回来后 store 会换成插件自己的设置（设置优先）。
+  setLocale(platformLocale())
+
   ctx.effect(() => {
     useStyle()
     return () => undefined
   }, 'dsh-keep-fit: styles')
 
-  const title = (): string => {
-    try {
-      if (ctx.locale && typeof ctx.locale.get === 'function') {
-        const text = ctx.locale.get(NS, 'title')
-        if (text) return String(text)
-      }
-    } catch {
-      /* 本地化拿不到就用默认中文 */
-    }
-    return '健身打卡'
-  }
+  /**
+   * 侧栏与面板共用的名字：读插件自己的语言设置（store 刷新时会更新模块级 locale），
+   * 中文「健身打卡」/ 英文「Keep Fit」。平台语言的兜底在 locale.register 里。
+   */
+  const title = (): string => t('健身打卡')
 
   const tryRegister = (list: string, register: () => void): void => {
     try {
@@ -147,7 +145,11 @@ export function apply(ctx: any): void {
   })
 
   try {
-    if (ctx.locale && typeof ctx.locale.register === 'function') ctx.locale.register(NS, 'zh-CN', { title: title() })
+    if (ctx.locale && typeof ctx.locale.register === 'function') {
+      // 平台按当前界面语言取标题；两种语言都登记，跟随平台时才不会回落到 namespace。
+      ctx.locale.register(NS, 'zh-CN', { title: '健身打卡' })
+      ctx.locale.register(NS, 'en', { title: 'Keep Fit' })
+    }
   } catch (error) {
     console.warn('[dsh-keep-fit] locale registration failed:', error)
   }

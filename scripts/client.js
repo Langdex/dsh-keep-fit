@@ -9,17 +9,244 @@
     return hostReact;
   }
 
+  // src/shared/i18n.ts
+  var DEFAULT_LOCALE = "zh-CN";
+  var LOCALE_LABELS = {
+    "zh-CN": "\u4E2D\u6587",
+    en: "English"
+  };
+  var EXERCISE_NAMES = {
+    pushup: "\u4FEF\u5367\u6491",
+    squat: "\u6DF1\u8E72",
+    plank: "\u5E73\u677F\u652F\u6491",
+    dumbbell: "\u54D1\u94C3",
+    situp: "\u4EF0\u5367\u8D77\u5750"
+  };
+  var FEELING_NAMES = ["\u8F7B\u677E", "\u6B63\u5E38", "\u5403\u529B", "\u529B\u7AED"];
+  var EN = {
+    // 通用
+    "\u5173\u95ED": "Close",
+    "\u5DF2\u4FDD\u5B58": "Saved",
+    "\u4FDD\u5B58": "Save",
+    "\u53D6\u6D88": "Cancel",
+    "\u5220\u9664": "Delete",
+    "\u7F16\u8F91": "Edit",
+    "\u786E\u5B9A": "OK",
+    "\u8FD4\u56DE": "Back",
+    "\u5237\u65B0": "Refresh",
+    "\u590D\u5236": "Copy",
+    "\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F": "Copied to clipboard",
+    "\u793A\u4F8B\u6570\u636E": "Sample data",
+    // 插件与语言
+    "\u5065\u8EAB\u6253\u5361": "Keep Fit",
+    "\u5207\u6362\u754C\u9762\u8BED\u8A00": "Switch language",
+    "\u8DDF\u968F\u7CFB\u7EDF\u8BED\u8A00": "Follow system language",
+    // 面板外壳
+    "\u4ECA\u65E5\u8BA1\u5212": "Today",
+    "\u8BA1\u5212\u6A21\u677F": "Templates",
+    "\u7EDF\u8BA1": "Stats",
+    "\u5386\u53F2": "History",
+    "\u8BB0\u5F55\u4ECA\u5929\u7684\u8BAD\u7EC3\uFF0C\u6253\u5361\u540E\u8FDB\u5386\u53F2\u4E0E\u7EDF\u8BA1": "Log today\u2019s training \u2014 check-ins feed History and Stats",
+    "\u52A0\u8F7D\u5931\u8D25\uFF1A{msg}": "Failed to load: {msg}",
+    "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026": "Loading data\u2026",
+    // 顶部信息条
+    "\u67E5\u770B\u63D2\u4EF6\u8BE6\u60C5": "Plugin details",
+    "\u5173\u4E8E": "About",
+    "\u63D2\u4EF6\u8BE6\u60C5": "Plugin details",
+    "\u68C0\u67E5\u66F4\u65B0": "Check for updates",
+    "\u6253\u5F00 GitHub \u4ED3\u5E93": "Open the GitHub repository",
+    "\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A{msg}": "Update check failed: {msg}",
+    "\u4ED3\u5E93\u8FD8\u6CA1\u6709\u53D1\u5E03\u7248\u672C\uFF08\u6CA1\u6709 tag\uFF09": "No published release yet (no tags)",
+    "\u53D1\u73B0\u65B0\u7248\u672C v{latest}\uFF08\u5F53\u524D v{current}\uFF09\xB7 \u53BB Releases \u4E0B\u8F7D": "New version v{latest} is available (current v{current}) \xB7 download from Releases",
+    "\u5DF2\u662F\u6700\u65B0\u7248\u672C v{current}": "You are on the latest version v{current}",
+    "\u6253\u5F00 Releases": "Open Releases",
+    "\u5305\u540D": "Package",
+    "GitHub \u4ED3\u5E93": "GitHub repository",
+    "\u7248\u672C": "Version",
+    "\u8BB8\u53EF": "License",
+    "\u4F5C\u8005": "Author",
+    "\u6570\u636E\u76EE\u5F55": "Data directory",
+    // 训练项目与感受
+    "\u4FEF\u5367\u6491": "Push-up",
+    "\u6DF1\u8E72": "Squat",
+    "\u5E73\u677F\u652F\u6491": "Plank",
+    "\u54D1\u94C3": "Dumbbell",
+    "\u4EF0\u5367\u8D77\u5750": "Sit-up",
+    "\u8F7B\u677E": "Easy",
+    "\u6B63\u5E38": "Normal",
+    "\u5403\u529B": "Hard",
+    "\u529B\u7AED": "Maxed out",
+    // 单位
+    "\u4E2A": "reps",
+    "\u7EC4": "sets",
+    "\u79D2": "sec",
+    "\u5206\u949F": "min",
+    "\u6B21": "times",
+    // 今日计划 / 编辑行
+    "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA": "Data interface not ready",
+    "\u8BA1\u5212\u4E0D\u5B58\u5728": "Plan not found",
+    "\u4ECA\u65E5\u8BAD\u7EC3": "Today\u2019s workout",
+    "\u672A\u547D\u540D\u6A21\u677F": "Untitled template",
+    "\u8BAD\u7EC3": "Workout",
+    "\u540D\u79F0": "Name",
+    "\u4F8B\u5982\uFF1A\u6668\u7EC3\u3001\u80F8\u817F\u65E5": "e.g. morning session, chest & legs",
+    "\u5DF2\u4FDD\u5B58\u300C{name}\u300D": "Saved \u300C{name}\u300D",
+    "\u5DF2\u5220\u9664\u300C{name}\u300D\uFF0C\u8FDE\u5B83\u7684 1 \u6761\u6253\u5361\u8BB0\u5F55\u4E00\u8D77\u6E05\u6389": "Deleted \u300C{name}\u300D together with its 1 check-in record",
+    "\u5DF2\u5220\u9664\u8BE5\u8BA1\u5212": "Plan deleted",
+    "\u5DF2\u5957\u7528\u6A21\u677F\u300C{name}\u300D\uFF0C\u786E\u8BA4\u540E\u70B9\u4FDD\u5B58": "Applied template \u300C{name}\u300D \u2014 review and save",
+    "\u4ECA\u5929\uFF08{date}\uFF09": "Today ({date})",
+    "\u5171 {n} \u6761": "{n} in total",
+    "\u4ECA\u5929\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BA1\u5212\uFF0C\u5148\u5728\u4E0B\u9762\u65B0\u5EFA\u4E00\u6761": "No plan for today yet \u2014 create one below",
+    "\u672A\u547D\u540D\u8BAD\u7EC3": "Untitled workout",
+    "\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97": "Timed exercises (plank) count 10 s \u2248 1 rep",
+    "{n} \u4E2A\u5F53\u91CF": "{n} volume",
+    "\u7EA6 {n} \u4E2A\u5F53\u91CF": "about {n} volume",
+    "\u5DF2\u64A4\u9500\u6253\u5361": "Check-in undone",
+    "\u5DF2\u5B8C\u6210\u300C{name}\u300D\uFF0C\u5DF2\u6253\u5361": "\u300C{name}\u300D completed \u2014 checked in",
+    "\u7F16\u8F91\u8BAD\u7EC3\u8BA1\u5212": "Edit workout plan",
+    "\u65B0\u5EFA\u8BAD\u7EC3\u8BA1\u5212": "New workout plan",
+    "\u53EF\u4ECE\u6A21\u677F\u5957\u7528\uFF1A": "Templates available: ",
+    "\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE": "+ Add exercise",
+    "\u4FDD\u5B58\u4FEE\u6539": "Save changes",
+    "\u4FDD\u5B58\u8BA1\u5212": "Save plan",
+    "\u53D6\u6D88\u7F16\u8F91": "Cancel",
+    "\u5957\u7528\u300C{name}\u300D": "Apply \u300C{name}\u300D",
+    "\u6301\u7EED\u65F6\u95F4\uFF08\u79D2\uFF09": "Duration (s)",
+    "\u6B21\u6570\uFF08\u4E2A\uFF09": "Reps",
+    "\u4F11\u606F\uFF08\u79D2\uFF09": "Rest (s)",
+    "\u8BAD\u7EC3\u611F\u53D7": "How it felt",
+    "\u5220\u9664\u8FD9\u4E00\u9879": "Remove this exercise",
+    "{reps} \u4E2A \xD7 {sets} \u7EC4": "{reps} reps \xD7 {sets} sets",
+    "{duration} \u79D2 \xD7 {sets} \u7EC4": "{duration} s \xD7 {sets} sets",
+    "{name} {summary} \xB7 \u4F11\u606F {sec}s \xB7 {feeling}": "{name} {summary} \xB7 rest {sec}s \xB7 {feeling}",
+    // 统计
+    "\u6309\u65E5": "Day",
+    "\u6309\u5468": "Week",
+    "\u6309\u6708": "Month",
+    "\u6309\u65E5\u671F": "By date",
+    "\u6309\u8BAD\u7EC3\u9879\u76EE": "By exercise",
+    "\u7EDF\u8BA1\u57FA\u51C6\u65E5": "As of",
+    "\u56DE\u5230\u4ECA\u5929": "Back to today",
+    "\u5BFC\u51FA Markdown \u62A5\u544A\uFF0C\u53EF\u4EE5\u76F4\u63A5\u8D34\u8FDB\u7B14\u8BB0\u6216\u804A\u5929": "Export a Markdown report you can paste into notes or chat",
+    "\u5BFC\u51FA Markdown": "Export Markdown",
+    "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55\u7684 reports \u6587\u4EF6\u5939": "Also write it into the reports folder under the data directory",
+    "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55": "Export and save to data dir",
+    "{from} ~ {to} \xB7 \u5171 {n} \u5929 \xB7 \u6253\u5361 {m} \u6B21": "{from} ~ {to} \xB7 {n} days \xB7 {m} check-ins",
+    "\u603B\u5F53\u91CF": "Volume",
+    "\u603B\u7EC4\u6570": "Sets",
+    "\u8BAD\u7EC3\u9879\u76EE": "Exercises",
+    "\u9879": "items",
+    "\u6BCF\u65E5\u5F53\u91CF": "Volume per day",
+    "\u8FD9\u6BB5\u65F6\u95F4\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55": "No records in this period",
+    "\u6309\u8BAD\u7EC3\u9879\u76EE\u7684\u5F53\u91CF": "Volume by exercise",
+    "{date}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4": "{date}: {n} volume / {m} sets",
+    "{name}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4 / {k} \u6B21": "{name}: {n} volume / {m} sets / {k} times",
+    "\u6B21\u6570": "Count",
+    "\u5F53\u91CF": "Volume",
+    "\u5BFC\u51FA\u63A5\u53E3\u672A\u5C31\u7EEA": "Export is not available",
+    "\u5BFC\u51FA\u5185\u5BB9\u4E3A\u7A7A": "The export is empty",
+    "\u5DF2\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230 {path}": "Exported and saved to {path}",
+    "\u5DF2\u5BFC\u51FA {name}": "Exported {name}",
+    "\u6570\u636E\u76EE\u5F55/reports": "data dir/reports",
+    // 历史
+    "\u8BAD\u7EC3\u5386\u53F2 \uFF08{n}\uFF09": "Training history ({n})",
+    "\u6253\u5F00\u6587\u4EF6": "Open file",
+    "\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D dsh-keep-fit.json": "Reveal dsh-keep-fit.json in the file manager",
+    "\u5220\u9664\u5386\u53F2": "Delete history",
+    "\u786E\u8BA4\u6E05\u7A7A": "Confirm clearing",
+    "\u5C06\u5220\u9664\u6240\u6709\u5386\u53F2\u8BAD\u7EC3\u8BB0\u5F55\uFF08\u5305\u62EC\u5DF2\u6253\u5361\u548C\u672A\u6253\u5361\u7684\u8BA1\u5212\u8BB0\u5F55\uFF09\uFF0C\u7EDF\u8BA1\u6570\u5B57\u4F1A\u540C\u6B65\u5F52\u96F6\uFF1B\u8BA1\u5212\u6A21\u677F\u4E0D\u53D7\u5F71\u54CD\u3002": "This deletes every training record (checked in or not) and resets the stats to zero. Plan templates are not affected.",
+    "\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55\uFF0C\u53BB\u300C\u4ECA\u65E5\u8BA1\u5212\u300D\u6253\u5361\u4E00\u6B21\u770B\u770B": "No records yet \u2014 check in once from Today",
+    "\u6253\u5361\u65F6\u95F4 {time}": "Checked in {time}",
+    "\u5408\u8BA1\u7EA6 {n} \u4E2A\u5F53\u91CF": "about {n} volume in total",
+    "\u5DF2\u6E05\u7A7A\u5386\u53F2\u8BB0\u5F55": "History cleared",
+    "\u5386\u53F2\u8BB0\u5F55\u548C\u7EDF\u8BA1\u5DF2\u7ECF\u4E00\u8D77\u6E05\u7A7A": "History and stats were cleared together",
+    "\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D dsh-keep-fit.json\uFF1A{path}": "Opened the folder and selected dsh-keep-fit.json: {path}",
+    "\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A{msg}": "Failed to open the file: {msg}",
+    "\u6CA1\u80FD\u542F\u52A8\u6587\u4EF6\u7BA1\u7406\u5668": "Could not start the file manager",
+    // 打卡状态
+    "\u6253\u5361": "Check in",
+    "\u64A4\u9500\u6253\u5361": "Undo check-in",
+    "\u5DF2\u6253\u5361": "Checked in",
+    "\u672A\u6253\u5361": "Not checked in",
+    "\u8FD8\u6CA1\u6709\u4ECA\u5929\u7684\u8BA1\u5212": "No plan for today yet",
+    "\u8FD8\u6CA1\u6709\u6DFB\u52A0\u4EFB\u4F55\u8BAD\u7EC3\u9879\u76EE": "No exercises added yet",
+    // 模板页与编辑行补充
+    "\u9879\u76EE": "Exercise",
+    "\u7EC4\u6570": "Sets",
+    "\u6A21\u677F\u9700\u8981\u4E00\u4E2A\u540D\u5B57": "A template needs a name",
+    "\u5DF2\u4FDD\u5B58\u6A21\u677F\u300C{name}\u300D": 'Saved template "{name}"',
+    "\u5DF2\u6709\u6A21\u677F\uFF08{n}\uFF09": "Saved templates ({n})",
+    "\u8FD8\u6CA1\u6709\u6A21\u677F\uFF0C\u628A\u5E38\u7528\u7EC4\u5408\u5B58\u4E0B\u6765\uFF0C\u4E4B\u540E\u4E00\u70B9\u5C31\u80FD\u5957\u7528": "No templates yet. Save a common combination and apply it later in one click.",
+    "\u5DF2\u5220\u9664\u8BE5\u6A21\u677F": "Template deleted",
+    "\u7F16\u8F91\u6A21\u677F": "Edit template",
+    "\u65B0\u5EFA\u6A21\u677F": "New template",
+    "\u4F8B\u5982\uFF1A\u6668\u7EC3\u4E09\u4EF6\u5957": "e.g. Morning three",
+    "\u4FDD\u5B58\u6A21\u677F": "Save template",
+    // 导出报告（宿主侧，键里带参数，跟界面文案分开写）
+    "{name} {duration} \u79D2 \xD7 {sets} \u7EC4": "{name} {duration}s \xD7 {sets} sets",
+    "{name} {reps} \u4E2A \xD7 {sets} \u7EC4": "{name} {reps} reps \xD7 {sets} sets",
+    "# \u5065\u8EAB\u6253\u5361\u7EDF\u8BA1\uFF08{scope}\uFF09": "# Keep Fit stats ({scope})",
+    "> \u751F\u6210\u65F6\u95F4\uFF1A{time}\uFF08UTC+8\uFF09": "> Generated at {time} (UTC+8)",
+    "- \u533A\u95F4\uFF1A{from} ~ {to}": "- Range: {from} ~ {to}",
+    "- \u6253\u5361\u5929\u6570\uFF1A{n}": "- Check-in days: {n}",
+    "- \u8BAD\u7EC3\u5F53\u91CF\u5408\u8BA1\uFF1A{n}": "- Total volume: {n}",
+    "- \u603B\u7EC4\u6570\uFF1A{n}": "- Total sets: {n}",
+    "_\u8FD9\u4E2A\u533A\u95F4\u8FD8\u6CA1\u6709\u6253\u5361\u8BB0\u5F55\u3002_": "_No check-ins in this range yet._",
+    "| \u8BAD\u7EC3\u9879\u76EE | \u6B21\u6570 | \u7EC4\u6570 | \u8BAD\u7EC3\u5F53\u91CF |": "| Exercise | Times | Sets | Volume |",
+    "| --- | --- | --- | --- |": "| --- | --- | --- | --- |",
+    "## \u6309\u8BAD\u7EC3\u9879\u76EE": "## By exercise",
+    "## \u6309\u65E5\u660E\u7EC6": "## Daily detail",
+    "| \u65E5\u671F | \u8BAD\u7EC3\u5F53\u91CF | \u7EC4\u6570 | \u611F\u53D7 |": "| Date | Volume | Sets | Feeling |",
+    "\u3001": ", ",
+    "## \u6253\u5361\u8BB0\u5F55": "## Check-ins",
+    "- {item} \xB7 \u4F11\u606F {rest} \u79D2{feeling}": "- {item} \xB7 rest {rest}s{feeling}",
+    "\u7531 dsh-keep-fit \u63D2\u4EF6\u751F\u6210\u3002": "Generated by the dsh-keep-fit plugin.",
+    // package.json 的 description（「关于」弹窗里显示，两处清单保持同一句）
+    "\u5065\u8EAB\u6253\u5361\uFF1A\u6BCF\u65E5\u8BAD\u7EC3\u8BA1\u5212\u3001\u6A21\u677F\u590D\u7528\u3001\u65E5/\u5468/\u6708\u4E0E\u8BAD\u7EC3\u9879\u76EE\u7EDF\u8BA1\uFF0C\u652F\u6301\u5BFC\u51FA Markdown\u3002": "Keep Fit: daily workout plans, reusable templates, day/week/month and per-exercise stats, with Markdown export.",
+    // 检查更新的宿主侧提示
+    "\u6CA1\u6709\u914D\u7F6E\u4ED3\u5E93\u5730\u5740": "No repository configured",
+    "\u4ED3\u5E93\u4E0D\u5B58\u5728\u6216\u8FD8\u662F\u79C1\u6709\u7684": "Repository not found or still private",
+    "GitHub \u63A5\u53E3\u9650\u6D41\u4E86\uFF0C\u8FC7\u4E00\u4F1A\u513F\u518D\u8BD5": "GitHub API rate limit hit, try again later",
+    "GitHub \u8FD4\u56DE HTTP {status}": "GitHub responded HTTP {status}",
+    "\u8FDE GitHub \u8D85\u65F6\u4E86": "GitHub request timed out"
+  };
+  function resolveLocale(raw) {
+    const value = String(raw === null || raw === void 0 ? "" : raw).trim().toLowerCase();
+    if (!value) return DEFAULT_LOCALE;
+    if (value.startsWith("en")) return "en";
+    if (value.startsWith("zh")) return "zh-CN";
+    return DEFAULT_LOCALE;
+  }
+  function isLocale(raw) {
+    return raw === "zh-CN" || raw === "en";
+  }
+  function normalizePreference(raw) {
+    return isLocale(raw) ? raw : "";
+  }
+  function tr(locale2, text2, params) {
+    const template = locale2 === "en" ? EN[text2] || text2 : text2;
+    if (!params) return template;
+    return template.replace(/\{(\w+)\}/g, (match, key) => key in params ? String(params[key]) : match);
+  }
+  function otherLocale(locale2) {
+    return locale2 === "en" ? "zh-CN" : "en";
+  }
+
   // src/shared/exercises.ts
+  function entry(id, unit) {
+    const name = EXERCISE_NAMES[id] || id;
+    return { id, name, label: name, unit, timed: unit === "seconds" };
+  }
   var EXERCISES = [
-    { id: "pushup", name: "\u4FEF\u5367\u6491", label: "\u4FEF\u5367\u6491", unit: "reps", timed: false },
-    { id: "squat", name: "\u6DF1\u8E72", label: "\u6DF1\u8E72", unit: "reps", timed: false },
-    { id: "plank", name: "\u5E73\u677F\u652F\u6491", label: "\u5E73\u677F\u652F\u6491", unit: "seconds", timed: true },
-    { id: "dumbbell", name: "\u54D1\u94C3", label: "\u54D1\u94C3", unit: "reps", timed: false },
-    { id: "situp", name: "\u4EF0\u5367\u8D77\u5750", label: "\u4EF0\u5367\u8D77\u5750", unit: "reps", timed: false }
+    entry("pushup", "reps"),
+    entry("squat", "reps"),
+    entry("plank", "seconds"),
+    entry("dumbbell", "reps"),
+    entry("situp", "reps")
   ];
   var EXERCISE_MAP = new Map(EXERCISES.map((item) => [item.id, item]));
   var EXERCISE_IDS = EXERCISES.map((item) => item.id);
-  var FEELINGS = ["\u8F7B\u677E", "\u6B63\u5E38", "\u5403\u529B", "\u529B\u7AED"];
+  var FEELINGS = [...FEELING_NAMES];
   var REST_DEFAULT = 120;
   var PANEL_ID = "dsh-keep-fit";
   var NS = "dsh-keep-fit";
@@ -102,7 +329,14 @@
     return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
   }
   function emptyData(recoveredFrom = "") {
-    const data = { version: DATA_VERSION, templates: [], plans: [], logs: [] };
+    const data = {
+      version: DATA_VERSION,
+      // '' = 跟随平台语言；这里不给默认中文，否则「跟随平台」永远轮不到。
+      settings: { locale: "" },
+      templates: [],
+      plans: [],
+      logs: []
+    };
     if (recoveredFrom) data.recoveredFrom = recoveredFrom;
     return data;
   }
@@ -128,7 +362,9 @@
     const now = nowIso();
     return {
       id: typeof raw?.id === "string" && raw.id ? raw.id : newId("tpl"),
-      name: text(raw?.name, 60) || "\u672A\u547D\u540D\u6A21\u677F",
+      // 名字留空，由界面按当前语言补「未命名模板」之类的占位；
+      // 存成中文就会在英文界面里露出来。
+      name: text(raw?.name, 60) || "",
       items: normalizeItems(raw?.items),
       note: text(raw?.note, 300),
       createdAt: typeof raw?.createdAt === "string" ? raw.createdAt : now,
@@ -141,7 +377,7 @@
     return {
       id: typeof raw?.id === "string" && raw.id ? raw.id : newId("plan"),
       date: safeDateKey(raw?.date),
-      name: text(raw?.name, 60) || "\u4ECA\u65E5\u8BAD\u7EC3",
+      name: text(raw?.name, 60) || "",
       items: normalizeItems(raw?.items),
       note: text(raw?.note, 300),
       templateId: typeof raw?.templateId === "string" ? raw.templateId : "",
@@ -157,7 +393,7 @@
       id: typeof raw?.id === "string" && raw.id ? raw.id : newId("log"),
       date: safeDateKey(raw?.date),
       planId: text(raw?.planId, 80),
-      planName: text(raw?.planName, 60) || "\u8BAD\u7EC3",
+      planName: text(raw?.planName, 60) || "",
       items: normalizeItems(raw?.items),
       note: text(raw?.note, 300),
       checkinAt: typeof raw?.checkinAt === "string" ? raw.checkinAt : now
@@ -166,6 +402,7 @@
   function normalizeData(raw, options = {}) {
     const data = emptyData();
     if (!raw || typeof raw !== "object") return data;
+    data.settings = { locale: normalizePreference(raw.settings && raw.settings.locale) };
     if (Array.isArray(raw.templates)) data.templates = raw.templates.slice(0, 200).map((item) => normalizeTemplate(item, options));
     if (Array.isArray(raw.plans)) data.plans = raw.plans.slice(-3e3).map((item) => normalizePlan(item, options));
     if (Array.isArray(raw.logs)) data.logs = raw.logs.slice(-2e4).map(normalizeLog);
@@ -226,6 +463,36 @@
     setTimeout(() => URL.revokeObjectURL(url), 4e3);
   }
 
+  // src/client/i18n.ts
+  var current = "zh-CN";
+  function platformLocale() {
+    try {
+      if (typeof document !== "undefined" && document.documentElement) {
+        const lang = document.documentElement.getAttribute("lang");
+        if (lang) return resolveLocale(lang);
+      }
+      if (typeof navigator !== "undefined" && navigator.language) return resolveLocale(navigator.language);
+    } catch {
+    }
+    return "zh-CN";
+  }
+  function effectiveLocale(preference) {
+    if (preference === "zh-CN" || preference === "en") return preference;
+    return platformLocale();
+  }
+  function setLocale(next) {
+    current = next;
+  }
+  function locale() {
+    return current;
+  }
+  function t(text2, params) {
+    return tr(current, text2, params);
+  }
+  function tText(value) {
+    return value ? tr(current, value) : value;
+  }
+
   // src/client/store.ts
   function createStore() {
     let cache = { data: emptyData(), loading: false, loaded: false, error: "" };
@@ -254,6 +521,7 @@
         if (typeof window !== "undefined") window.__keepFitTrace = body;
         const raw = body && body.data || {};
         const data = normalizeData({ ...emptyData(), ...raw, exercises: body.exercises || raw.exercises });
+        setLocale(effectiveLocale(data.settings && data.settings.locale));
         setState({ data, loading: false, loaded: true, error: "" });
       } catch (error) {
         setState({ loading: false, error: error.message || String(error) });
@@ -454,18 +722,19 @@
   }
   function exLabel(id) {
     const exercise = EXERCISE_MAP.get(id);
-    return exercise ? exercise.label || exercise.name : id;
+    return exercise ? tText(exercise.label || exercise.name) : id;
   }
   function repsOf(item) {
     if (isTimed(item.exerciseId)) return Math.max(0, Math.round((Number(item.duration) || 0) / 10));
     return Math.max(0, Number(item.reps) || 0);
   }
   function itemSummary(item) {
-    if (isTimed(item.exerciseId)) return `${item.duration || 0} \u79D2 \xD7 ${item.sets || 1} \u7EC4`;
-    return `${item.reps || 0} \u4E2A \xD7 ${item.sets || 1} \u7EC4`;
+    const sets = item.sets || 1;
+    if (isTimed(item.exerciseId)) return t("{duration} \u79D2 \xD7 {sets} \u7EC4", { duration: item.duration || 0, sets });
+    return t("{reps} \u4E2A \xD7 {sets} \u7EC4", { reps: item.reps || 0, sets });
   }
   function itemFeeling(item, done) {
-    if (done) return `\xB7 ${item.feeling || "\u6B63\u5E38"}`;
+    if (done) return `\xB7 ${tText(item.feeling || t("\u6B63\u5E38"))}`;
     return "";
   }
   function itemTitle(item, done = false) {
@@ -478,7 +747,7 @@
     return Boolean(plan && (plan.checkedIn || plan.done));
   }
   function blankItem(exerciseId = "pushup") {
-    return { id: "", exerciseId, reps: 12, duration: 60, sets: 3, restSeconds: REST_DEFAULT, rest: REST_DEFAULT, feeling: "\u6B63\u5E38" };
+    return { id: "", exerciseId, reps: 12, duration: 60, sets: 3, restSeconds: REST_DEFAULT, rest: REST_DEFAULT, feeling: t("\u6B63\u5E38") };
   }
 
   // src/client/components/basic.ts
@@ -503,7 +772,7 @@
     return react_shim_default.createElement(
       "select",
       { className: "kf-select", value, onChange: (event) => onChange && onChange(event.target.value) },
-      EXERCISES.map((exercise) => react_shim_default.createElement("option", { key: exercise.id, value: exercise.id }, exercise.label))
+      EXERCISES.map((exercise) => react_shim_default.createElement("option", { key: exercise.id, value: exercise.id }, tText(exercise.label)))
     );
   }
   function FeelingSelect({ value, onChange }) {
@@ -511,7 +780,8 @@
     return react_shim_default.createElement(
       "select",
       { className: "kf-select", value, onChange: (event) => onChange && onChange(event.target.value) },
-      options.map((feeling) => react_shim_default.createElement("option", { key: feeling, value: feeling }, feeling))
+      // option 的 value 仍是中文原值（存盘口径不变），只翻显示文字。
+      options.map((feeling) => react_shim_default.createElement("option", { key: feeling, value: feeling }, tText(feeling)))
     );
   }
   function ItemEditor(props) {
@@ -522,12 +792,12 @@
     return react_shim_default.createElement(
       "div",
       { className: "kf-item" },
-      react_shim_default.createElement(Field, { label: "\u9879\u76EE" }, react_shim_default.createElement(ExerciseSelect, { value: item.exerciseId, onChange: (exerciseId) => patch({ exerciseId }) })),
-      isTimed(item.exerciseId) ? react_shim_default.createElement(Field, { label: "\u6301\u7EED\u65F6\u95F4\uFF08\u79D2\uFF09" }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 5, value: item.duration ?? 60, onChange: (event) => patch({ duration: Number(event.target.value) }) })) : react_shim_default.createElement(Field, { label: "\u6B21\u6570\uFF08\u4E2A\uFF09" }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 1, value: item.reps ?? 12, onChange: (event) => patch({ reps: Number(event.target.value) }) })),
-      react_shim_default.createElement(Field, { label: "\u7EC4\u6570" }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 1, step: 1, value: item.sets ?? 3, onChange: (event) => patch({ sets: Number(event.target.value) }) })),
-      react_shim_default.createElement(Field, { label: "\u4F11\u606F\uFF08\u79D2\uFF09" }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 15, value: rest, onChange: (event) => patch({ restSeconds: Number(event.target.value), rest: Number(event.target.value) }) })),
-      react_shim_default.createElement(Field, { label: "\u8BAD\u7EC3\u611F\u53D7" }, react_shim_default.createElement(FeelingSelect, { value: item.feeling || "\u6B63\u5E38", onChange: (feeling) => patch({ feeling }) })),
-      react_shim_default.createElement(Field, { label: " " }, react_shim_default.createElement(Btn, { kind: "danger", onClick: onRemove, title: "\u5220\u9664\u8FD9\u4E00\u9879" }, "\u5220\u9664"))
+      react_shim_default.createElement(Field, { label: t("\u9879\u76EE") }, react_shim_default.createElement(ExerciseSelect, { value: item.exerciseId, onChange: (exerciseId) => patch({ exerciseId }) })),
+      isTimed(item.exerciseId) ? react_shim_default.createElement(Field, { label: t("\u6301\u7EED\u65F6\u95F4\uFF08\u79D2\uFF09") }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 5, value: item.duration ?? 60, onChange: (event) => patch({ duration: Number(event.target.value) }) })) : react_shim_default.createElement(Field, { label: t("\u6B21\u6570\uFF08\u4E2A\uFF09") }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 1, value: item.reps ?? 12, onChange: (event) => patch({ reps: Number(event.target.value) }) })),
+      react_shim_default.createElement(Field, { label: t("\u7EC4\u6570") }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 1, step: 1, value: item.sets ?? 3, onChange: (event) => patch({ sets: Number(event.target.value) }) })),
+      react_shim_default.createElement(Field, { label: t("\u4F11\u606F\uFF08\u79D2\uFF09") }, react_shim_default.createElement("input", { className: "kf-input", type: "number", min: 0, step: 15, value: rest, onChange: (event) => patch({ restSeconds: Number(event.target.value), rest: Number(event.target.value) }) })),
+      react_shim_default.createElement(Field, { label: t("\u8BAD\u7EC3\u611F\u53D7") }, react_shim_default.createElement(FeelingSelect, { value: item.feeling || "\u6B63\u5E38", onChange: (feeling) => patch({ feeling }) })),
+      react_shim_default.createElement(Field, { label: " " }, react_shim_default.createElement(Btn, { kind: "danger", onClick: onRemove, title: t("\u5220\u9664\u8FD9\u4E00\u9879") }, t("\u5220\u9664")))
     );
   }
   function MiniBars({ series, label }) {
@@ -573,15 +843,15 @@
     const logs = clearedAt ? [] : data.logs || [];
     const clearHistory = async () => {
       if (!mutate2) {
-        setMessage({ tone: "err", text: "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA" });
+        setMessage({ tone: "err", text: t("\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA") });
         return;
       }
       setBusy(true);
       try {
-        const result = await mutate2("history.clear", {}, "\u5DF2\u6E05\u7A7A\u5386\u53F2\u8BB0\u5F55");
+        const result = await mutate2("history.clear", {}, t("\u5DF2\u6E05\u7A7A\u5386\u53F2\u8BB0\u5F55"));
         if (result.ok) {
           setClearedAt(Date.now());
-          setMessage({ tone: "ok", text: "\u5386\u53F2\u8BB0\u5F55\u548C\u7EDF\u8BA1\u5DF2\u7ECF\u4E00\u8D77\u6E05\u7A7A" });
+          setMessage({ tone: "ok", text: t("\u5386\u53F2\u8BB0\u5F55\u548C\u7EDF\u8BA1\u5DF2\u7ECF\u4E00\u8D77\u6E05\u7A7A") });
           setConfirming(false);
           if (onChanged) onChanged();
         } else {
@@ -593,16 +863,16 @@
     };
     const revealFile = async () => {
       if (!fetchJson3) {
-        setMessage({ tone: "err", text: "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA" });
+        setMessage({ tone: "err", text: t("\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA") });
         return;
       }
       setBusy(true);
       try {
         const payload = await fetchJson3("data.reveal", {});
-        if (payload.launched !== true) throw new Error(payload.error || "\u6CA1\u80FD\u542F\u52A8\u6587\u4EF6\u7BA1\u7406\u5668");
-        setMessage({ tone: "ok", text: `\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D dsh-keep-fit.json\uFF1A${payload.path || ""}` });
+        if (payload.launched !== true) throw new Error(payload.error || t("\u6CA1\u80FD\u542F\u52A8\u6587\u4EF6\u7BA1\u7406\u5668"));
+        setMessage({ tone: "ok", text: t("\u5DF2\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u6253\u5F00\u6240\u5728\u76EE\u5F55\u5E76\u9009\u4E2D dsh-keep-fit.json\uFF1A{path}", { path: payload.path || "" }) });
       } catch (error) {
-        setMessage({ tone: "err", text: `\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A${error.message || String(error)}` });
+        setMessage({ tone: "err", text: t("\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A{msg}", { msg: error.message || String(error) }) });
       } finally {
         setBusy(false);
       }
@@ -617,18 +887,18 @@
         react_shim_default.createElement(
           "div",
           { className: "kf-row kf-row-between" },
-          react_shim_default.createElement("b", null, `\u8BAD\u7EC3\u5386\u53F2 \uFF08${logs.length}\uFF09`),
+          react_shim_default.createElement("b", null, t("\u8BAD\u7EC3\u5386\u53F2 \uFF08{n}\uFF09", { n: logs.length })),
           react_shim_default.createElement(
             "span",
             { className: "kf-row" },
-            react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: "\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D dsh-keep-fit.json" }, "\u6253\u5F00\u6587\u4EF6"),
-            confirming ? react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void clearHistory() }, "\u786E\u8BA4\u6E05\u7A7A") : react_shim_default.createElement(Btn, { kind: "danger", disabled: busy || empty, onClick: () => setConfirming(true) }, "\u5220\u9664\u5386\u53F2"),
-            confirming ? react_shim_default.createElement(Btn, { onClick: () => setConfirming(false) }, "\u53D6\u6D88") : null
+            react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void revealFile(), title: t("\u5728\u6587\u4EF6\u7BA1\u7406\u5668\u4E2D\u5B9A\u4F4D dsh-keep-fit.json") }, t("\u6253\u5F00\u6587\u4EF6")),
+            confirming ? react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void clearHistory() }, t("\u786E\u8BA4\u6E05\u7A7A")) : react_shim_default.createElement(Btn, { kind: "danger", disabled: busy || empty, onClick: () => setConfirming(true) }, t("\u5220\u9664\u5386\u53F2")),
+            confirming ? react_shim_default.createElement(Btn, { onClick: () => setConfirming(false) }, t("\u53D6\u6D88")) : null
           )
         ),
         react_shim_default.createElement(Msg, { tone: message ? message.tone : "ok" }, message ? message.text : ""),
-        confirming ? react_shim_default.createElement("div", { className: "kf-hint" }, "\u5C06\u5220\u9664\u6240\u6709\u5386\u53F2\u8BAD\u7EC3\u8BB0\u5F55\uFF08\u5305\u62EC\u5DF2\u6253\u5361\u548C\u672A\u6253\u5361\u7684\u8BA1\u5212\u8BB0\u5F55\uFF09\uFF0C\u7EDF\u8BA1\u6570\u5B57\u4F1A\u540C\u6B65\u5F52\u96F6\uFF1B\u8BA1\u5212\u6A21\u677F\u4E0D\u53D7\u5F71\u54CD\u3002") : null,
-        empty ? react_shim_default.createElement(Empty, null, "\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55\uFF0C\u53BB\u300C\u4ECA\u65E5\u8BA1\u5212\u300D\u6253\u5361\u4E00\u6B21\u770B\u770B") : react_shim_default.createElement(
+        confirming ? react_shim_default.createElement("div", { className: "kf-hint" }, t("\u5C06\u5220\u9664\u6240\u6709\u5386\u53F2\u8BAD\u7EC3\u8BB0\u5F55\uFF08\u5305\u62EC\u5DF2\u6253\u5361\u548C\u672A\u6253\u5361\u7684\u8BA1\u5212\u8BB0\u5F55\uFF09\uFF0C\u7EDF\u8BA1\u6570\u5B57\u4F1A\u540C\u6B65\u5F52\u96F6\uFF1B\u8BA1\u5212\u6A21\u677F\u4E0D\u53D7\u5F71\u54CD\u3002")) : null,
+        empty ? react_shim_default.createElement(Empty, null, t("\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55\uFF0C\u53BB\u300C\u4ECA\u65E5\u8BA1\u5212\u300D\u6253\u5361\u4E00\u6B21\u770B\u770B")) : react_shim_default.createElement(
           "div",
           { className: "kf-list" },
           logs.slice().sort((left, right) => String(right.date || "").localeCompare(String(left.date || ""))).map(
@@ -639,11 +909,15 @@
               react_shim_default.createElement(
                 "div",
                 { className: "kf-row kf-row-between" },
-                react_shim_default.createElement("b", null, `${log.date || dateKey()} ${log.planName || "\u8BAD\u7EC3"}`),
-                react_shim_default.createElement("span", { className: "kf-muted" }, log.checkinAt ? `\u6253\u5361\u65F6\u95F4 ${formatTime(log.checkinAt)}` : "")
+                react_shim_default.createElement("b", null, `${log.date || dateKey()} ${log.planName || t("\u8BAD\u7EC3")}`),
+                react_shim_default.createElement("span", { className: "kf-muted" }, log.checkinAt ? t("\u6253\u5361\u65F6\u95F4 {time}", { time: formatTime(log.checkinAt) }) : "")
               ),
-              react_shim_default.createElement("div", { className: "kf-row" }, logItems(log).map((title, index) => react_shim_default.createElement("span", { key: `${title}-${index}`, className: "kf-pill" }, title))),
-              react_shim_default.createElement("span", { className: "kf-muted" }, `\u5408\u8BA1\u7EA6 ${itemsReps(log)} \u4E2A\u5F53\u91CF`)
+              react_shim_default.createElement(
+                "div",
+                { className: "kf-row" },
+                logItems(log).map((title, index) => react_shim_default.createElement("span", { key: `${title}-${index}`, className: "kf-pill" }, title))
+              ),
+              react_shim_default.createElement("span", { className: "kf-muted" }, t("\u5408\u8BA1\u7EA6 {n} \u4E2A\u5F53\u91CF", { n: itemsReps(log) }))
             )
           )
         )
@@ -721,7 +995,7 @@
           {
             type: "button",
             className: "kf-pkg",
-            title: "\u67E5\u770B\u63D2\u4EF6\u8BE6\u60C5",
+            title: t("\u67E5\u770B\u63D2\u4EF6\u8BE6\u60C5"),
             onClick: () => setAbout(true)
           },
           pkg
@@ -729,14 +1003,28 @@
         react_shim_default.createElement(
           "div",
           { className: "kf-headline-actions" },
+          // 语言切换放在最左，跟右侧「刷新 / 仓库」两个图标分开放，避免误点。
+          props.onToggleLocale ? react_shim_default.createElement(
+            "button",
+            {
+              type: "button",
+              className: "kf-iconbtn kf-langbtn",
+              title: t("\u5207\u6362\u754C\u9762\u8BED\u8A00"),
+              "aria-label": t("\u5207\u6362\u754C\u9762\u8BED\u8A00"),
+              onClick: () => {
+                if (props.onToggleLocale) props.onToggleLocale();
+              }
+            },
+            props.localeLabel || "EN"
+          ) : null,
           react_shim_default.createElement(
             "button",
-            { type: "button", className: "kf-iconbtn", title: "\u68C0\u67E5\u66F4\u65B0", "aria-label": "\u68C0\u67E5\u66F4\u65B0", disabled: checking, onClick: () => void check() },
+            { type: "button", className: "kf-iconbtn", title: t("\u68C0\u67E5\u66F4\u65B0"), "aria-label": t("\u68C0\u67E5\u66F4\u65B0"), disabled: checking, onClick: () => void check() },
             react_shim_default.createElement(SvgIcon, { path: ICON_REFRESH, spin: checking })
           ),
           react_shim_default.createElement(
             "a",
-            { className: "kf-iconbtn", title: "\u6253\u5F00 GitHub \u4ED3\u5E93", "aria-label": "\u6253\u5F00 GitHub \u4ED3\u5E93", href: repoUrl, target: "_blank", rel: "noreferrer noopener" },
+            { className: "kf-iconbtn", title: t("\u6253\u5F00 GitHub \u4ED3\u5E93"), "aria-label": t("\u6253\u5F00 GitHub \u4ED3\u5E93"), href: repoUrl, target: "_blank", rel: "noreferrer noopener" },
             react_shim_default.createElement(SvgIcon, { path: ICON_GITHUB })
           )
         )
@@ -745,8 +1033,8 @@
       result ? react_shim_default.createElement(
         "div",
         { className: "kf-update", "data-tone": result.error ? "warn" : result.hasUpdate ? "new" : "ok" },
-        result.error ? `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${result.error}` : !result.latest ? "\u4ED3\u5E93\u8FD8\u6CA1\u6709\u53D1\u5E03\u7248\u672C\uFF08\u6CA1\u6709 tag\uFF09" : result.hasUpdate ? `\u53D1\u73B0\u65B0\u7248\u672C v${result.latest}\uFF08\u5F53\u524D v${result.current}\uFF09\xB7 \u53BB Releases \u4E0B\u8F7D` : `\u5DF2\u662F\u6700\u65B0\u7248\u672C v${result.current}`,
-        result.hasUpdate && result.url ? react_shim_default.createElement("a", { className: "kf-link", href: result.url, target: "_blank", rel: "noreferrer noopener" }, "\u6253\u5F00 Releases") : null,
+        result.error ? t("\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A{msg}", { msg: result.error }) : !result.latest ? t("\u4ED3\u5E93\u8FD8\u6CA1\u6709\u53D1\u5E03\u7248\u672C\uFF08\u6CA1\u6709 tag\uFF09") : result.hasUpdate ? t("\u53D1\u73B0\u65B0\u7248\u672C v{latest}\uFF08\u5F53\u524D v{current}\uFF09\xB7 \u53BB Releases \u4E0B\u8F7D", { latest: result.latest, current: result.current }) : t("\u5DF2\u662F\u6700\u65B0\u7248\u672C v{current}", { current: result.current }),
+        result.hasUpdate && result.url ? react_shim_default.createElement("a", { className: "kf-link", href: result.url, target: "_blank", rel: "noreferrer noopener" }, t("\u6253\u5F00 Releases")) : null,
         react_shim_default.createElement(
           "button",
           {
@@ -754,10 +1042,10 @@
             className: "kf-link",
             onClick: () => setResult(null)
           },
-          "\u5173\u95ED"
+          t("\u5173\u95ED")
         )
       ) : null,
-      failed ? react_shim_default.createElement("div", { className: "kf-update", "data-tone": "warn" }, `\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A${failed}`) : null,
+      failed ? react_shim_default.createElement("div", { className: "kf-update", "data-tone": "warn" }, t("\u68C0\u67E5\u66F4\u65B0\u5931\u8D25\uFF1A{msg}", { msg: failed })) : null,
       about && meta ? react_shim_default.createElement(AboutDialog, { meta, icon: props.icon, title: props.title, onClose: () => setAbout(false) }) : null
     );
   }
@@ -775,29 +1063,29 @@
       return () => window.removeEventListener("keydown", onKeyDown);
     }, [props.onClose]);
     const rows = [
-      ["\u5305\u540D", react_shim_default.createElement("code", { className: "kf-mono" }, meta.name)],
+      [t("\u5305\u540D"), react_shim_default.createElement("code", { className: "kf-mono" }, meta.name)],
       [
-        "GitHub \u4ED3\u5E93",
+        t("GitHub \u4ED3\u5E93"),
         react_shim_default.createElement(
           "a",
           { className: "kf-link", href: `https://github.com/${meta.repository}`, target: "_blank", rel: "noreferrer noopener" },
           meta.repository
         )
       ],
-      ["\u7248\u672C", `v${meta.version}`],
-      ["\u8BB8\u53EF", meta.license]
+      [t("\u7248\u672C"), `v${meta.version}`],
+      [t("\u8BB8\u53EF"), meta.license]
     ];
     return react_shim_default.createElement(
       "div",
       { className: "kf-mask", onClick: () => props.onClose(), role: "presentation" },
       react_shim_default.createElement(
         "div",
-        { className: "kf-about", role: "dialog", "aria-label": "\u5173\u4E8E", onClick: (event) => event.stopPropagation() },
+        { className: "kf-about", role: "dialog", "aria-label": t("\u5173\u4E8E"), onClick: (event) => event.stopPropagation() },
         react_shim_default.createElement(
           "div",
           { className: "kf-about-head" },
-          react_shim_default.createElement("span", {}, "\u5173\u4E8E"),
-          react_shim_default.createElement("button", { type: "button", className: "kf-about-close", "aria-label": "\u5173\u95ED", onClick: () => props.onClose() }, "\xD7")
+          react_shim_default.createElement("span", {}, t("\u5173\u4E8E")),
+          react_shim_default.createElement("button", { type: "button", className: "kf-about-close", "aria-label": t("\u5173\u95ED"), onClick: () => props.onClose() }, "\xD7")
         ),
         react_shim_default.createElement(
           "div",
@@ -805,7 +1093,8 @@
           props.icon ? react_shim_default.createElement("span", { className: "kf-about-logo" }, props.icon) : null,
           react_shim_default.createElement("div", { className: "kf-about-name" }, props.title),
           react_shim_default.createElement("span", { className: "kf-badge" }, `v${meta.version}`),
-          meta.description ? react_shim_default.createElement("p", { className: "kf-about-desc" }, meta.description) : null,
+          // 描述来自 package.json（数据，不是界面写死的文案），过一遍 tText：词条里有就翻，没有就照原样显示
+          meta.description ? react_shim_default.createElement("p", { className: "kf-about-desc" }, tText(meta.description)) : null,
           react_shim_default.createElement(
             "dl",
             { className: "kf-about-list" },
@@ -855,6 +1144,7 @@
 .kf-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 1px solid transparent; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; text-decoration: none; }
 .kf-iconbtn:hover { opacity: 1; background: rgba(128, 128, 128, 0.16); }
 .kf-iconbtn:disabled { cursor: progress; opacity: 0.5; }
+.kf-langbtn { width: auto; min-width: 30px; padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .kf-spin { animation: kf-spin 0.9s linear infinite; }
 @keyframes kf-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .kf-sub { font-size: 12px; opacity: 0.65; }
@@ -979,7 +1269,7 @@
     const plans = (data.plans || []).filter((plan) => plan.date === today);
     const templates = data.templates || [];
     const call = async (path, body, okText) => {
-      if (!savePlan) return { ok: false, message: "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA" };
+      if (!savePlan) return { ok: false, message: t("\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA") };
       setBusy(true);
       try {
         const result = await savePlan(path, body, okText);
@@ -1001,22 +1291,26 @@
       setDraft({ ...draft, items: items.length ? items : [blankItem()] });
     };
     const save = async () => {
-      const name = (draft.name || "").trim() || "\u4ECA\u65E5\u8BAD\u7EC3";
+      const name = (draft.name || "").trim() || t("\u4ECA\u65E5\u8BAD\u7EC3");
       const plan = { ...draft, id: draft.id || uid("plan"), date: draft.date || today, name, items: draft.items.length ? draft.items : [blankItem()] };
       plan.items = plan.items.map((item) => ({ ...item, id: item.id || uid("item"), restSeconds: Number(item.restSeconds ?? item.rest) || REST_DEFAULT }));
-      const result = await call("plan.save", { plan }, `\u5DF2\u4FDD\u5B58\u300C${name}\u300D`);
+      const result = await call("plan.save", { plan }, t("\u5DF2\u4FDD\u5B58\u300C{name}\u300D", { name }));
       if (result.ok) setDraft(emptyDraft());
     };
     const removePlan = async (plan) => {
       if (!savePlan) {
-        setMessage({ tone: "err", text: "\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA" });
+        setMessage({ tone: "err", text: t("\u6570\u636E\u63A5\u53E3\u672A\u5C31\u7EEA") });
         return;
       }
       const hadLog = planDone(plan);
-      const name = plan.name || "\u8BAD\u7EC3";
+      const name = plan.name || t("\u8BAD\u7EC3");
       setBusy(true);
       try {
-        const result = await savePlan("plan.delete", { id: plan.id }, hadLog ? `\u5DF2\u5220\u9664\u300C${name}\u300D\uFF0C\u8FDE\u5B83\u7684 1 \u6761\u6253\u5361\u8BB0\u5F55\u4E00\u8D77\u6E05\u6389` : "\u5DF2\u5220\u9664\u8BE5\u8BA1\u5212");
+        const result = await savePlan(
+          "plan.delete",
+          { id: plan.id },
+          hadLog ? t("\u5DF2\u5220\u9664\u300C{name}\u300D\uFF0C\u8FDE\u5B83\u7684 1 \u6761\u6253\u5361\u8BB0\u5F55\u4E00\u8D77\u6E05\u6389", { name }) : t("\u5DF2\u5220\u9664\u8BE5\u8BA1\u5212")
+        );
         setMessage({ tone: result.ok ? "ok" : "err", text: result.message });
         if (result.ok && onSaved) onSaved(result);
       } finally {
@@ -1027,7 +1321,7 @@
       setDraft({
         id: "",
         date: today,
-        name: template.name || "\u4ECA\u65E5\u8BAD\u7EC3",
+        name: template.name || t("\u4ECA\u65E5\u8BAD\u7EC3"),
         note: template.note || "",
         templateId: template.id || "",
         done: false,
@@ -1036,7 +1330,7 @@
         updatedAt: "",
         items: (template.items || []).map((item) => ({ ...item, id: uid("item") }))
       });
-      setMessage({ tone: "ok", text: `\u5DF2\u5957\u7528\u6A21\u677F\u300C${template.name}\u300D\uFF0C\u786E\u8BA4\u540E\u70B9\u4FDD\u5B58` });
+      setMessage({ tone: "ok", text: t("\u5DF2\u5957\u7528\u6A21\u677F\u300C{name}\u300D\uFF0C\u786E\u8BA4\u540E\u70B9\u4FDD\u5B58", { name: template.name }) });
     };
     return react_shim_default.createElement(
       "div",
@@ -1046,8 +1340,13 @@
       react_shim_default.createElement(
         "div",
         { className: "kf-card" },
-        react_shim_default.createElement("div", { className: "kf-row kf-row-between" }, react_shim_default.createElement("b", null, `\u4ECA\u5929\uFF08${today}\uFF09`), react_shim_default.createElement("span", { className: "kf-muted" }, `\u5171 ${plans.length} \u6761`)),
-        plans.length === 0 ? react_shim_default.createElement(Empty, null, "\u4ECA\u5929\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BA1\u5212\uFF0C\u5148\u5728\u4E0B\u9762\u65B0\u5EFA\u4E00\u6761") : react_shim_default.createElement(
+        react_shim_default.createElement(
+          "div",
+          { className: "kf-row kf-row-between" },
+          react_shim_default.createElement("b", null, t("\u4ECA\u5929\uFF08{date}\uFF09", { date: today })),
+          react_shim_default.createElement("span", { className: "kf-muted" }, t("\u5171 {n} \u6761", { n: plans.length }))
+        ),
+        plans.length === 0 ? react_shim_default.createElement(Empty, null, t("\u4ECA\u5929\u8FD8\u6CA1\u6709\u8BAD\u7EC3\u8BA1\u5212\uFF0C\u5148\u5728\u4E0B\u9762\u65B0\u5EFA\u4E00\u6761")) : react_shim_default.createElement(
           "div",
           { className: "kf-list" },
           plans.map(
@@ -1057,22 +1356,44 @@
               react_shim_default.createElement(
                 "div",
                 { className: "kf-row kf-row-between" },
-                react_shim_default.createElement("b", null, plan.name || "\u672A\u547D\u540D\u8BAD\u7EC3"),
+                react_shim_default.createElement("b", null, plan.name || t("\u672A\u547D\u540D\u8BAD\u7EC3")),
                 react_shim_default.createElement(
                   "span",
                   { className: "kf-row" },
-                  react_shim_default.createElement("span", { className: "kf-pill" }, planDone(plan) ? "\u5DF2\u6253\u5361" : "\u672A\u6253\u5361"),
-                  react_shim_default.createElement("span", { className: "kf-pill", title: `\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97` }, `${planReps(plan)} \u4E2A\u5F53\u91CF`)
+                  react_shim_default.createElement("span", { className: "kf-pill" }, planDone(plan) ? t("\u5DF2\u6253\u5361") : t("\u672A\u6253\u5361")),
+                  react_shim_default.createElement(
+                    "span",
+                    { className: "kf-pill", title: t("\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97") },
+                    t("{n} \u4E2A\u5F53\u91CF", { n: planReps(plan) })
+                  )
                 )
               ),
-              react_shim_default.createElement("div", { className: "kf-row" }, (plan.items || []).map((item, index) => react_shim_default.createElement("span", { key: `${item.id || index}`, className: "kf-pill", title: `${itemTitle(item, planDone(plan))}` }, itemTitle(item, planDone(plan))))),
+              react_shim_default.createElement(
+                "div",
+                { className: "kf-row" },
+                (plan.items || []).map(
+                  (item, index) => react_shim_default.createElement(
+                    "span",
+                    { key: `${item.id || index}`, className: "kf-pill", title: `${itemTitle(item, planDone(plan))}` },
+                    itemTitle(item, planDone(plan))
+                  )
+                )
+              ),
               plan.note ? react_shim_default.createElement("div", { className: "kf-muted" }, plan.note) : null,
               react_shim_default.createElement(
                 "div",
                 { className: "kf-row" },
-                planDone(plan) ? react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void call("plan.cancel", { id: plan.id }, "\u5DF2\u64A4\u9500\u6253\u5361") }, "\u64A4\u9500\u6253\u5361") : react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, onClick: () => void call("plan.checkin", { id: plan.id }, `\u5DF2\u5B8C\u6210\u300C${plan.name || "\u8BAD\u7EC3"}\u300D\uFF0C\u5DF2\u6253\u5361`) }, "\u6253\u5361"),
-                react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...plan, items: (plan.items || []).map((item) => ({ ...item })) }) }, "\u7F16\u8F91"),
-                react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void removePlan(plan) }, "\u5220\u9664")
+                planDone(plan) ? react_shim_default.createElement(Btn, { disabled: busy, onClick: () => void call("plan.cancel", { id: plan.id }, t("\u5DF2\u64A4\u9500\u6253\u5361")) }, t("\u64A4\u9500\u6253\u5361")) : react_shim_default.createElement(
+                  Btn,
+                  {
+                    kind: "primary",
+                    disabled: busy,
+                    onClick: () => void call("plan.checkin", { id: plan.id }, t("\u5DF2\u5B8C\u6210\u300C{name}\u300D\uFF0C\u5DF2\u6253\u5361", { name: plan.name || t("\u8BAD\u7EC3") }))
+                  },
+                  t("\u6253\u5361")
+                ),
+                react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...plan, items: (plan.items || []).map((item) => ({ ...item })) }) }, t("\u7F16\u8F91")),
+                react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void removePlan(plan) }, t("\u5220\u9664"))
               )
             )
           )
@@ -1082,8 +1403,26 @@
       react_shim_default.createElement(
         "div",
         { className: "kf-card" },
-        react_shim_default.createElement("div", { className: "kf-row kf-row-between" }, react_shim_default.createElement("b", null, draft.id ? "\u7F16\u8F91\u8BAD\u7EC3\u8BA1\u5212" : "\u65B0\u5EFA\u8BAD\u7EC3\u8BA1\u5212"), templates.length ? react_shim_default.createElement("span", { className: "kf-muted" }, "\u53EF\u4ECE\u6A21\u677F\u5957\u7528\uFF1A" + templates.map((template) => template.name).join("\u3001")) : null),
-        react_shim_default.createElement("div", { className: "kf-row" }, react_shim_default.createElement(Field, { label: "\u540D\u79F0" }, react_shim_default.createElement("input", { className: "kf-input", placeholder: "\u4F8B\u5982\uFF1A\u6668\u7EC3\u3001\u80F8\u817F\u65E5", value: draft.name, onChange: (event) => setDraft({ ...draft, name: event.target.value }) }))),
+        react_shim_default.createElement(
+          "div",
+          { className: "kf-row kf-row-between" },
+          react_shim_default.createElement("b", null, draft.id ? t("\u7F16\u8F91\u8BAD\u7EC3\u8BA1\u5212") : t("\u65B0\u5EFA\u8BAD\u7EC3\u8BA1\u5212")),
+          templates.length ? react_shim_default.createElement("span", { className: "kf-muted" }, t("\u53EF\u4ECE\u6A21\u677F\u5957\u7528\uFF1A") + templates.map((template) => template.name).join("\u3001")) : null
+        ),
+        react_shim_default.createElement(
+          "div",
+          { className: "kf-row" },
+          react_shim_default.createElement(
+            Field,
+            { label: t("\u540D\u79F0") },
+            react_shim_default.createElement("input", {
+              className: "kf-input",
+              placeholder: t("\u4F8B\u5982\uFF1A\u6668\u7EC3\u3001\u80F8\u817F\u65E5"),
+              value: draft.name,
+              onChange: (event) => setDraft({ ...draft, name: event.target.value })
+            })
+          )
+        ),
         react_shim_default.createElement(
           "div",
           { className: "kf-list" },
@@ -1092,11 +1431,11 @@
         react_shim_default.createElement(
           "div",
           { className: "kf-row" },
-          react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, "\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE"),
-          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, onClick: () => void save() }, draft.id ? "\u4FDD\u5B58\u4FEE\u6539" : "\u4FDD\u5B58\u8BA1\u5212"),
-          draft.id ? react_shim_default.createElement(Btn, { onClick: () => setDraft(emptyDraft()) }, "\u53D6\u6D88\u7F16\u8F91") : null,
+          react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, t("\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE")),
+          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, onClick: () => void save() }, draft.id ? t("\u4FDD\u5B58\u4FEE\u6539") : t("\u4FDD\u5B58\u8BA1\u5212")),
+          draft.id ? react_shim_default.createElement(Btn, { onClick: () => setDraft(emptyDraft()) }, t("\u53D6\u6D88\u7F16\u8F91")) : null,
           templates.length ? react_shim_default.createElement("span", { className: "kf-grow" }) : null,
-          templates.map((template) => react_shim_default.createElement(Btn, { key: template.id, onClick: () => useTemplate(template) }, `\u5957\u7528\u300C${template.name}\u300D`))
+          templates.map((template) => react_shim_default.createElement(Btn, { key: template.id, onClick: () => useTemplate(template) }, t("\u5957\u7528\u300C{name}\u300D", { name: template.name })))
         )
       )
     );
@@ -1131,7 +1470,7 @@
     const save = () => {
       const name = (draft.name || "").trim();
       if (!name) {
-        setMessage({ tone: "err", text: "\u6A21\u677F\u9700\u8981\u4E00\u4E2A\u540D\u5B57" });
+        setMessage({ tone: "err", text: t("\u6A21\u677F\u9700\u8981\u4E00\u4E2A\u540D\u5B57") });
         return;
       }
       const template = {
@@ -1140,7 +1479,7 @@
         name,
         items: (draft.items.length ? draft.items : [blankItem()]).map((item) => ({ ...item, id: item.id || uid("item"), restSeconds: Number(item.restSeconds ?? item.rest) || REST_DEFAULT }))
       };
-      void call("template.save", { template }, `\u5DF2\u4FDD\u5B58\u6A21\u677F\u300C${name}\u300D`);
+      void call("template.save", { template }, t("\u5DF2\u4FDD\u5B58\u6A21\u677F\u300C{name}\u300D", { name }));
     };
     return react_shim_default.createElement(
       "div",
@@ -1149,8 +1488,8 @@
       react_shim_default.createElement(
         "div",
         { className: "kf-card" },
-        react_shim_default.createElement("b", null, `\u5DF2\u6709\u6A21\u677F\uFF08${templates.length}\uFF09`),
-        templates.length === 0 ? react_shim_default.createElement(Empty, null, "\u8FD8\u6CA1\u6709\u6A21\u677F\uFF0C\u628A\u5E38\u7528\u7EC4\u5408\u5B58\u4E0B\u6765\uFF0C\u4E4B\u540E\u4E00\u70B9\u5C31\u80FD\u5957\u7528") : react_shim_default.createElement(
+        react_shim_default.createElement("b", null, t("\u5DF2\u6709\u6A21\u677F\uFF08{n}\uFF09", { n: templates.length })),
+        templates.length === 0 ? react_shim_default.createElement(Empty, null, t("\u8FD8\u6CA1\u6709\u6A21\u677F\uFF0C\u628A\u5E38\u7528\u7EC4\u5408\u5B58\u4E0B\u6765\uFF0C\u4E4B\u540E\u4E00\u70B9\u5C31\u80FD\u5957\u7528")) : react_shim_default.createElement(
           "div",
           { className: "kf-list" },
           templates.map(
@@ -1160,15 +1499,23 @@
               react_shim_default.createElement(
                 "div",
                 { className: "kf-row kf-row-between" },
-                react_shim_default.createElement("b", null, template.name),
-                react_shim_default.createElement("span", { className: "kf-pill", title: `\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97` }, `${planReps(template)} \u4E2A\u5F53\u91CF`)
+                react_shim_default.createElement("b", null, template.name || t("\u672A\u547D\u540D\u6A21\u677F")),
+                react_shim_default.createElement(
+                  "span",
+                  { className: "kf-pill", title: t("\u8BA1\u65F6\u9879\u76EE\uFF08\u5E73\u677F\u652F\u6491\uFF09\u6309 10 \u79D2 \u2248 1 \u4E2A\u5F53\u91CF\u6298\u7B97") },
+                  t("{n} \u4E2A\u5F53\u91CF", { n: planReps(template) })
+                )
               ),
-              react_shim_default.createElement("div", { className: "kf-row" }, (template.items || []).map((item, index) => react_shim_default.createElement("span", { key: `${item.id || index}`, className: "kf-pill" }, itemTitle(item)))),
               react_shim_default.createElement(
                 "div",
                 { className: "kf-row" },
-                react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...template, items: (template.items || []).map((item) => ({ ...item })) }) }, "\u7F16\u8F91"),
-                react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void call("template.delete", { id: template.id }, "\u5DF2\u5220\u9664\u8BE5\u6A21\u677F") }, "\u5220\u9664")
+                (template.items || []).map((item, index) => react_shim_default.createElement("span", { key: `${item.id || index}`, className: "kf-pill" }, itemTitle(item)))
+              ),
+              react_shim_default.createElement(
+                "div",
+                { className: "kf-row" },
+                react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...template, items: (template.items || []).map((item) => ({ ...item })) }) }, t("\u7F16\u8F91")),
+                react_shim_default.createElement(Btn, { kind: "danger", disabled: busy, onClick: () => void call("template.delete", { id: template.id }, t("\u5DF2\u5220\u9664\u8BE5\u6A21\u677F")) }, t("\u5220\u9664"))
               )
             )
           )
@@ -1177,8 +1524,21 @@
       react_shim_default.createElement(
         "div",
         { className: "kf-card" },
-        react_shim_default.createElement("b", null, draft.id ? "\u7F16\u8F91\u6A21\u677F" : "\u65B0\u5EFA\u6A21\u677F"),
-        react_shim_default.createElement("div", { className: "kf-row" }, react_shim_default.createElement(Field, { label: "\u540D\u79F0" }, react_shim_default.createElement("input", { className: "kf-input", placeholder: "\u4F8B\u5982\uFF1A\u6668\u7EC3\u4E09\u4EF6\u5957", value: draft.name, onChange: (event) => setDraft({ ...draft, name: event.target.value }) }))),
+        react_shim_default.createElement("b", null, draft.id ? t("\u7F16\u8F91\u6A21\u677F") : t("\u65B0\u5EFA\u6A21\u677F")),
+        react_shim_default.createElement(
+          "div",
+          { className: "kf-row" },
+          react_shim_default.createElement(
+            Field,
+            { label: t("\u540D\u79F0") },
+            react_shim_default.createElement("input", {
+              className: "kf-input",
+              placeholder: t("\u4F8B\u5982\uFF1A\u6668\u7EC3\u4E09\u4EF6\u5957"),
+              value: draft.name,
+              onChange: (event) => setDraft({ ...draft, name: event.target.value })
+            })
+          )
+        ),
         react_shim_default.createElement(
           "div",
           { className: "kf-list" },
@@ -1198,9 +1558,9 @@
         react_shim_default.createElement(
           "div",
           { className: "kf-row" },
-          react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, "\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE"),
-          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, onClick: save }, draft.id ? "\u4FDD\u5B58\u4FEE\u6539" : "\u4FDD\u5B58\u6A21\u677F"),
-          draft.id ? react_shim_default.createElement(Btn, { onClick: () => setDraft(emptyTemplate()) }, "\u53D6\u6D88\u7F16\u8F91") : null
+          react_shim_default.createElement(Btn, { onClick: () => setDraft({ ...draft, items: [...draft.items, blankItem()] }) }, t("\uFF0B \u6DFB\u52A0\u8BAD\u7EC3\u9879\u76EE")),
+          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, onClick: save }, draft.id ? t("\u4FDD\u5B58\u4FEE\u6539") : t("\u4FDD\u5B58\u6A21\u677F")),
+          draft.id ? react_shim_default.createElement(Btn, { onClick: () => setDraft(emptyTemplate()) }, t("\u53D6\u6D88\u7F16\u8F91")) : null
         )
       )
     );
@@ -1226,11 +1586,11 @@
       const sets = Number(item.sets) || 0;
       const reps = repsOf(item) * sets;
       for (const target of [byExercise, day].filter(Boolean)) {
-        const entry = target.get(item.exerciseId) || { times: 0, sets: 0, reps: 0 };
-        entry.times += 1;
-        entry.sets += sets;
-        entry.reps += reps;
-        target.set(item.exerciseId, entry);
+        const entry2 = target.get(item.exerciseId) || { times: 0, sets: 0, reps: 0 };
+        entry2.times += 1;
+        entry2.sets += sets;
+        entry2.reps += reps;
+        target.set(item.exerciseId, entry2);
       }
     }
   }
@@ -1257,7 +1617,7 @@
     }
     const labels = /* @__PURE__ */ new Map();
     for (const exercise of [...EXERCISES, ...normalizeExerciseList(data.exercises)]) {
-      labels.set(exercise.id, exercise.label || exercise.name || exercise.id);
+      labels.set(exercise.id, tText(exercise.label || exercise.name || exercise.id));
     }
     let totalReps = 0;
     let totalSets = 0;
@@ -1265,9 +1625,9 @@
       const bucket = byDay.get(day) || /* @__PURE__ */ new Map();
       let reps = 0;
       let sets = 0;
-      for (const entry of bucket.values()) {
-        reps += entry.reps;
-        sets += entry.sets;
+      for (const entry2 of bucket.values()) {
+        reps += entry2.reps;
+        sets += entry2.sets;
       }
       totalReps += reps;
       totalSets += sets;
@@ -1275,14 +1635,14 @@
     });
     const exerciseRows = [];
     for (const exercise of [...EXERCISES, ...normalizeExerciseList(data.exercises)]) {
-      const entry = byExercise.get(exercise.id);
-      if (!entry) continue;
+      const entry2 = byExercise.get(exercise.id);
+      if (!entry2) continue;
       exerciseRows.push({
         exerciseId: exercise.id,
         label: labels.get(exercise.id) || exercise.id,
-        equivalent: entry.reps,
-        sets: entry.sets,
-        times: entry.times,
+        equivalent: entry2.reps,
+        sets: entry2.sets,
+        times: entry2.times,
         unit: isTimed(exercise.id) ? "seconds" : "reps"
       });
     }
@@ -1324,7 +1684,8 @@
     { key: "exercise", label: "\u6309\u8BAD\u7EC3\u9879\u76EE" }
   ];
   function filenameOf(scope, dimension, from, to) {
-    return `\u5065\u8EAB\u6253\u5361-${dimension === "exercise" ? "\u6309\u8BAD\u7EC3\u9879\u76EE" : scope}-${from}${to && to !== from ? "_" + to : ""}.md`;
+    const scopeName = dimension === "exercise" ? t("\u6309\u8BAD\u7EC3\u9879\u76EE") : t(scope === "day" ? "\u6309\u65E5" : scope === "week" ? "\u6309\u5468" : "\u6309\u6708");
+    return `${t("\u5065\u8EAB\u6253\u5361")}-${scopeName}-${from}${to && to !== from ? "_" + to : ""}.md`;
   }
   function StatsView(props) {
     const { data, fetchJson: fetchJson3, downloadText: downloadText2 } = props;
@@ -1335,10 +1696,14 @@
     const [busy, setBusy] = useStateSafe(false);
     const stats = buildStats(data, scope, anchor, dimension === "exercise");
     const exerciseRows = dimension === "exercise" ? [...stats.byExercise || stats.exerciseRows].sort((a, b) => b.equivalent - a.equivalent || b.sets - a.sets) : [];
-    const seriesRows = stats.series.map((row) => ({ label: row.date.slice(5), value: Number(row.equivalent) || 0, title: `${row.date}\uFF1A${row.equivalent} \u4E2A\u5F53\u91CF / ${row.sets} \u7EC4` }));
+    const seriesRows = stats.series.map((row) => ({
+      label: row.date.slice(5),
+      value: Number(row.equivalent) || 0,
+      title: t("{date}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4", { date: row.date, n: row.equivalent, m: row.sets })
+    }));
     const exportMarkdown = async (writeToServer) => {
       if (!fetchJson3 || !downloadText2) {
-        setMessage({ tone: "err", text: "\u5BFC\u51FA\u63A5\u53E3\u672A\u5C31\u7EEA" });
+        setMessage({ tone: "err", text: t("\u5BFC\u51FA\u63A5\u53E3\u672A\u5C31\u7EEA") });
         return;
       }
       setBusy(true);
@@ -1346,10 +1711,13 @@
         const query = `scope=${encodeURIComponent(scope)}&anchor=${encodeURIComponent(anchor)}&by=${dimension}${writeToServer ? "&write=1" : ""}`;
         const payload = await fetchJson3(`stats.export?${query}&format=json`);
         const markdown = payload.markdown || "";
-        if (!markdown) throw new Error("\u5BFC\u51FA\u5185\u5BB9\u4E3A\u7A7A");
+        if (!markdown) throw new Error(t("\u5BFC\u51FA\u5185\u5BB9\u4E3A\u7A7A"));
         const filename = payload.filename || filenameOf(scope, dimension, stats.from, stats.to);
         downloadText2(filename, markdown);
-        setMessage({ tone: "ok", text: writeToServer ? `\u5DF2\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230 ${payload.path || "\u6570\u636E\u76EE\u5F55/reports"}` : `\u5DF2\u5BFC\u51FA ${filename}` });
+        setMessage({
+          tone: "ok",
+          text: writeToServer ? t("\u5DF2\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230 {path}", { path: payload.path || t("\u6570\u636E\u76EE\u5F55/reports") }) : t("\u5DF2\u5BFC\u51FA {name}", { name: filename })
+        });
       } catch (error) {
         setMessage({ tone: "err", text: error.message || String(error) });
       } finally {
@@ -1371,49 +1739,62 @@
         react_shim_default.createElement(
           "div",
           { className: "kf-tabs" },
-          SCOPES.map((option) => react_shim_default.createElement("button", { key: option.key, type: "button", className: "kf-tab", "data-active": String(scope === option.key), onClick: () => setScope(option.key) }, option.label))
+          SCOPES.map(
+            (option) => react_shim_default.createElement("button", { key: option.key, type: "button", className: "kf-tab", "data-active": String(scope === option.key), onClick: () => setScope(option.key) }, t(option.label))
+          )
         ),
         react_shim_default.createElement(
           "div",
           { className: "kf-anchor kf-anchor-end" },
-          react_shim_default.createElement("span", { className: "kf-muted" }, "\u7EDF\u8BA1\u57FA\u51C6\u65E5"),
+          react_shim_default.createElement("span", { className: "kf-muted" }, t("\u7EDF\u8BA1\u57FA\u51C6\u65E5")),
           react_shim_default.createElement("input", { className: "kf-input", type: "date", value: anchor, style: { width: "150px" }, onChange: (event) => setAnchor(event.target.value || dateKey()) }),
-          react_shim_default.createElement(Btn, { onClick: () => setAnchor(dateKey()) }, "\u56DE\u5230\u4ECA\u5929")
+          react_shim_default.createElement(Btn, { onClick: () => setAnchor(dateKey()) }, t("\u56DE\u5230\u4ECA\u5929"))
         ),
         react_shim_default.createElement(
           "div",
           { className: "kf-tabs" },
-          DIMENSIONS.map((option) => react_shim_default.createElement("button", { key: option.key, type: "button", className: "kf-tab", "data-active": String(dimension === option.key), onClick: () => setDimension(option.key) }, option.label))
+          DIMENSIONS.map(
+            (option) => react_shim_default.createElement("button", { key: option.key, type: "button", className: "kf-tab", "data-active": String(dimension === option.key), onClick: () => setDimension(option.key) }, t(option.label))
+          )
         ),
         react_shim_default.createElement(
           "div",
           { className: "kf-anchor kf-anchor-end" },
-          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, title: "\u5BFC\u51FA Markdown \u62A5\u544A\uFF0C\u53EF\u4EE5\u76F4\u63A5\u8D34\u8FDB\u7B14\u8BB0\u6216\u804A\u5929", onClick: () => void exportMarkdown(false) }, "\u5BFC\u51FA Markdown"),
-          react_shim_default.createElement(Btn, { disabled: busy, title: "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55\u7684 reports \u6587\u4EF6\u5939", onClick: () => void exportMarkdown(true) }, "\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55")
+          react_shim_default.createElement(Btn, { kind: "primary", disabled: busy, title: t("\u5BFC\u51FA Markdown \u62A5\u544A\uFF0C\u53EF\u4EE5\u76F4\u63A5\u8D34\u8FDB\u7B14\u8BB0\u6216\u804A\u5929"), onClick: () => void exportMarkdown(false) }, t("\u5BFC\u51FA Markdown")),
+          react_shim_default.createElement(Btn, { disabled: busy, title: t("\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55\u7684 reports \u6587\u4EF6\u5939"), onClick: () => void exportMarkdown(true) }, t("\u5BFC\u51FA\u5E76\u4FDD\u5B58\u5230\u6570\u636E\u76EE\u5F55"))
         )
       ),
       react_shim_default.createElement(
         "div",
         { className: "kf-muted" },
-        `${stats.from} ~ ${stats.to} \xB7 \u5171 ${stats.dayCount} \u5929 \xB7 \u6253\u5361 ${(data.logs || []).filter((log) => log.date >= stats.from && log.date <= stats.to).length} \u6B21`
+        t("{from} ~ {to} \xB7 \u5171 {n} \u5929 \xB7 \u6253\u5361 {m} \u6B21", {
+          from: stats.from,
+          to: stats.to,
+          n: stats.dayCount,
+          m: (data.logs || []).filter((log) => log.date >= stats.from && log.date <= stats.to).length
+        })
       ),
       react_shim_default.createElement(
         "div",
         { className: "kf-card kf-grid" },
-        react_shim_default.createElement(Metric, { label: "\u603B\u5F53\u91CF", value: stats.equivalent }),
-        react_shim_default.createElement(Metric, { label: "\u603B\u7EC4\u6570", value: stats.sets }),
-        react_shim_default.createElement(Metric, { label: "\u8BAD\u7EC3\u9879\u76EE", value: stats.exerciseRows.length, unit: "\u9879" })
+        react_shim_default.createElement(Metric, { label: t("\u603B\u5F53\u91CF"), value: stats.equivalent }),
+        react_shim_default.createElement(Metric, { label: t("\u603B\u7EC4\u6570"), value: stats.sets }),
+        react_shim_default.createElement(Metric, { label: t("\u8BAD\u7EC3\u9879\u76EE"), value: stats.exerciseRows.length, unit: t("\u9879") })
       ),
       // 只有横向条形图一种：竖图在按月 30 天时既挤又点不到具体某天
       dimension === "time" ? react_shim_default.createElement("div", { className: "kf-card" }, react_shim_default.createElement(MiniBars, {
-        label: "\u6BCF\u65E5\u5F53\u91CF",
+        label: t("\u6BCF\u65E5\u5F53\u91CF"),
         series: seriesRows.map((row) => ({ label: row.label, value: row.value, title: row.title }))
       })) : react_shim_default.createElement(
         "div",
         { className: "kf-card" },
-        exerciseRows.length === 0 ? react_shim_default.createElement("div", { className: "kf-empty" }, "\u8FD9\u6BB5\u65F6\u95F4\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55") : react_shim_default.createElement(MiniBars, {
-          label: "\u6309\u8BAD\u7EC3\u9879\u76EE\u7684\u5F53\u91CF",
-          series: exerciseRows.map((row) => ({ label: row.label, value: Math.round(row.equivalent), title: `${row.label}\uFF1A${Math.round(row.equivalent)} \u4E2A\u5F53\u91CF / ${row.sets} \u7EC4 / ${row.times} \u6B21` }))
+        exerciseRows.length === 0 ? react_shim_default.createElement("div", { className: "kf-empty" }, t("\u8FD9\u6BB5\u65F6\u95F4\u6CA1\u6709\u8BAD\u7EC3\u8BB0\u5F55")) : react_shim_default.createElement(MiniBars, {
+          label: t("\u6309\u8BAD\u7EC3\u9879\u76EE\u7684\u5F53\u91CF"),
+          series: exerciseRows.map((row) => ({
+            label: row.label,
+            value: Math.round(row.equivalent),
+            title: t("{name}\uFF1A{n} \u4E2A\u5F53\u91CF / {m} \u7EC4 / {k} \u6B21", { name: row.label, n: Math.round(row.equivalent), m: row.sets, k: row.times })
+          }))
         })
       ),
       dimension === "exercise" ? react_shim_default.createElement(
@@ -1422,13 +1803,27 @@
         react_shim_default.createElement(
           "thead",
           null,
-          react_shim_default.createElement("tr", null, react_shim_default.createElement("th", null, "\u8BAD\u7EC3\u9879\u76EE"), react_shim_default.createElement("th", null, "\u6B21\u6570"), react_shim_default.createElement("th", null, "\u7EC4\u6570"), react_shim_default.createElement("th", null, "\u5F53\u91CF"))
+          react_shim_default.createElement(
+            "tr",
+            null,
+            react_shim_default.createElement("th", null, t("\u8BAD\u7EC3\u9879\u76EE")),
+            react_shim_default.createElement("th", null, t("\u6B21\u6570")),
+            react_shim_default.createElement("th", null, t("\u7EC4\u6570")),
+            react_shim_default.createElement("th", null, t("\u5F53\u91CF"))
+          )
         ),
         react_shim_default.createElement(
           "tbody",
           null,
           exerciseRows.map(
-            (row) => react_shim_default.createElement("tr", { key: row.exerciseId }, react_shim_default.createElement("td", null, row.label), react_shim_default.createElement("td", null, String(row.times)), react_shim_default.createElement("td", null, String(row.sets)), react_shim_default.createElement("td", null, String(Math.round(row.equivalent))))
+            (row) => react_shim_default.createElement(
+              "tr",
+              { key: row.exerciseId },
+              react_shim_default.createElement("td", null, row.label),
+              react_shim_default.createElement("td", null, String(row.times)),
+              react_shim_default.createElement("td", null, String(row.sets)),
+              react_shim_default.createElement("td", null, String(Math.round(row.equivalent)))
+            )
           )
         )
       ) : null
@@ -1488,7 +1883,7 @@
   function PanelView(props) {
     const [tab, setTab] = useStateSafe("today");
     const store2 = useStore();
-    const heading = props.title ? props.title() : "\u5065\u8EAB\u6253\u5361";
+    const heading = props.title ? props.title() : t("\u5065\u8EAB\u6253\u5361");
     useEffectSafe(() => {
       if (!store2.loaded) void store2.refresh();
     }, []);
@@ -1496,21 +1891,33 @@
     useEffectSafe(() => {
       if (store2.error) setErrorNotice(store2.error);
     }, [store2.error]);
-    const body = !store2.loaded ? react_shim_default.createElement("div", { className: "kf-empty" }, store2.error ? `\u52A0\u8F7D\u5931\u8D25\uFF1A${store2.error}` : "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026") : tab === "templates" ? react_shim_default.createElement(TemplatesView, { data: store2.data, saveTemplate: store2.mutate }) : tab === "stats" ? react_shim_default.createElement(StatsView, { data: store2.data, onSaved: () => void store2.refresh(), fetchJson: store2.fetchJson, downloadText: props.downloadText }) : tab === "history" ? react_shim_default.createElement(HistoryView, { data: store2.data, onChanged: () => void store2.refresh(), fetchJson: store2.fetchJson, mutate: store2.mutate }) : react_shim_default.createElement(TodayView, { data: store2.data, onSaved: () => void 0, savePlan: store2.mutate });
+    const switchLocale = () => {
+      const next = otherLocale(locale());
+      void store2.mutate("settings.save", { locale: next }, "");
+    };
+    const body = !store2.loaded ? react_shim_default.createElement("div", { className: "kf-empty" }, store2.error ? t("\u52A0\u8F7D\u5931\u8D25\uFF1A{msg}", { msg: store2.error }) : t("\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026")) : tab === "templates" ? react_shim_default.createElement(TemplatesView, { data: store2.data, saveTemplate: store2.mutate }) : tab === "stats" ? react_shim_default.createElement(StatsView, { data: store2.data, onSaved: () => void store2.refresh(), fetchJson: store2.fetchJson, downloadText: props.downloadText }) : tab === "history" ? react_shim_default.createElement(HistoryView, { data: store2.data, onChanged: () => void store2.refresh(), fetchJson: store2.fetchJson, mutate: store2.mutate }) : react_shim_default.createElement(TodayView, { data: store2.data, onSaved: () => void 0, savePlan: store2.mutate });
     return react_shim_default.createElement(
       "div",
       { className: "kf-root" },
       react_shim_default.createElement(PluginHeader, {
         icon: react_shim_default.createElement(DumbbellIcon, { size: 18 }),
         title: heading,
-        subtitle: `${dateKey()} \xB7 \u8BB0\u5F55\u4ECA\u5929\u7684\u8BAD\u7EC3\uFF0C\u6253\u5361\u540E\u8FDB\u5386\u53F2\u4E0E\u7EDF\u8BA1`,
-        fetchJson: store2.fetchJson || props.fetchJson
+        subtitle: `${dateKey()} \xB7 ${t("\u8BB0\u5F55\u4ECA\u5929\u7684\u8BAD\u7EC3\uFF0C\u6253\u5361\u540E\u8FDB\u5386\u53F2\u4E0E\u7EDF\u8BA1")}`,
+        fetchJson: store2.fetchJson || props.fetchJson,
+        localeLabel: LOCALE_LABELS[otherLocale(locale())],
+        onToggleLocale: switchLocale
       }),
       errorNotice ? react_shim_default.createElement(Msg, { tone: "err" }, errorNotice) : null,
       react_shim_default.createElement(
         "div",
         { className: "kf-tabs" },
-        TABS.map((entry) => react_shim_default.createElement("button", { key: entry.key, type: "button", className: "kf-tab", "data-active": String(tab === entry.key), onClick: () => setTab(entry.key) }, entry.label))
+        TABS.map(
+          (entry2) => react_shim_default.createElement(
+            "button",
+            { key: entry2.key, type: "button", className: "kf-tab", "data-active": String(tab === entry2.key), onClick: () => setTab(entry2.key) },
+            t(entry2.label)
+          )
+        )
       ),
       body
     );
@@ -1585,20 +1992,12 @@
       console.error("[dsh-keep-fit] slots service missing, panel will not mount");
       return;
     }
+    setLocale(platformLocale());
     ctx.effect(() => {
       useStyle();
       return () => void 0;
     }, "dsh-keep-fit: styles");
-    const title = () => {
-      try {
-        if (ctx.locale && typeof ctx.locale.get === "function") {
-          const text2 = ctx.locale.get(NS, "title");
-          if (text2) return String(text2);
-        }
-      } catch {
-      }
-      return "\u5065\u8EAB\u6253\u5361";
-    };
+    const title = () => t("\u5065\u8EAB\u6253\u5361");
     const tryRegister = (list, register) => {
       try {
         ctx.effect(() => slots.inject(list, register), `dsh-keep-fit: ${list}`);
@@ -1617,7 +2016,10 @@
       slots.register({ name: "main", key: PANEL_ID, label: title(), panelInfo: info }, Panel);
     });
     try {
-      if (ctx.locale && typeof ctx.locale.register === "function") ctx.locale.register(NS, "zh-CN", { title: title() });
+      if (ctx.locale && typeof ctx.locale.register === "function") {
+        ctx.locale.register(NS, "zh-CN", { title: "\u5065\u8EAB\u6253\u5361" });
+        ctx.locale.register(NS, "en", { title: "Keep Fit" });
+      }
     } catch (error) {
       console.warn("[dsh-keep-fit] locale registration failed:", error);
     }
@@ -1644,11 +2046,11 @@
     const out = { panelId: PANEL_ID, inject: [...inject] };
     try {
       const all = typeof slots.entries === "function" ? slots.entries("sidebar.panellist") : [];
-      out.entries = all.map((entry) => ({
-        id: entry?.options?.id,
-        order: entry?.options?.order,
-        locale: entry?.options?.locale,
-        hasFactory: typeof entry?.factory === "function" || typeof entry?.Factory === "function"
+      out.entries = all.map((entry2) => ({
+        id: entry2?.options?.id,
+        order: entry2?.options?.order,
+        locale: entry2?.options?.locale,
+        hasFactory: typeof entry2?.factory === "function" || typeof entry2?.Factory === "function"
       }));
     } catch (error) {
       out.entriesError = String(error);

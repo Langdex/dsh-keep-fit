@@ -5,6 +5,8 @@
  * 只有“给人看的报告表头”才用中文。
  */
 
+import type { LocalePreference } from './i18n'
+
 export type ExerciseId = 'pushup' | 'squat' | 'plank' | 'dumbbell' | 'situp'
 export type ExerciseUnit = 'reps' | 'seconds'
 
@@ -64,8 +66,14 @@ export interface Log {
   checkinAt: string
 }
 
+export interface Settings {
+  /** 界面语言：'zh-CN' | 'en' 是显式选择，'' 表示跟随平台语言 */
+  locale: LocalePreference
+}
+
 export interface KeepFitData {
   version: number
+  settings: Settings
   templates: Template[]
   plans: Plan[]
   logs: Log[]

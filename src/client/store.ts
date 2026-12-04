@@ -12,6 +12,7 @@
 import type { KeepFitData, ActionResult, Plan, Template } from '@shared/types'
 import { normalizeData, normalizeItems, normalizePlan, normalizeTemplate, normalizeExercises, normalizeClientState, emptyData } from '@shared/normalize'
 import { fetchJson as request } from './api'
+import { effectiveLocale, setLocale } from './i18n'
 
 export interface StoreView {
   data: KeepFitData
@@ -65,6 +66,8 @@ export function createStore(): KeepFitStore {
       if (typeof window !== 'undefined') (window as any).__keepFitTrace = body
       const raw = (body && body.data) || {}
       const data = normalizeData({ ...emptyData(), ...raw, exercises: body.exercises || raw.exercises })
+      // 先定语言再 setState：这一次 emit 触发的重渲染就该用上新语言，否则要等下一次刷新。
+      setLocale(effectiveLocale(data.settings && data.settings.locale))
       setState({ data, loading: false, loaded: true, error: '' })
     } catch (error) {
       setState({ loading: false, error: (error as Error).message || String(error) })

@@ -45,6 +45,12 @@ node tools\client-compat.mjs
 if errorlevel 1 goto checkfail
 node tools\notice-check.mjs
 if errorlevel 1 goto checkfail
+node tools\i18n-check.mjs
+if errorlevel 1 goto checkfail
+node tools\gate-check.mjs
+if errorlevel 1 goto checkfail
+node tools\release-check.mjs
+if errorlevel 1 goto checkfail
 echo.
 
 echo ==========================================
